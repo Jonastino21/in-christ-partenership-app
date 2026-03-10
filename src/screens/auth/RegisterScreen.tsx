@@ -64,7 +64,7 @@ export const RegisterScreen: React.FC<Props> = ({ navigation }) => {
             <TouchableOpacity style={s.backBtn} onPress={() => navigation.goBack()}>
               <Text style={s.backIcon}>←</Text>
             </TouchableOpacity>
-            <Text style={s.title}>Rejoignez la famille 🙏</Text>
+            <Text style={s.title}>Rejoignez la famille</Text>
             <Text style={s.subtitle}>Créez votre compte Family in Christ</Text>
           </View>
 
@@ -145,8 +145,8 @@ const s = StyleSheet.create({
   },
   backBtn:  { padding: Spacing.sm, marginBottom: Spacing.sm },
   backIcon: { fontSize: 22, color: Colors.white },
-  title:    { fontFamily: FontFamily.extraBold, fontSize: FontSize.xxl, color: Colors.white },
-  subtitle: { fontFamily: FontFamily.regular, fontSize: FontSize.md, color: 'rgba(255,255,255,0.65)' },
+  title:    { fontFamily: FontFamily.extraBold, fontSize: FontSize.xxl, color: Colors.white ,textAlign: 'center'},
+  subtitle: { fontFamily: FontFamily.regular, fontSize: FontSize.md, color: 'rgba(255,255,255,0.65)' ,textAlign: 'center'},
   form: {
     padding: Spacing.xl, marginTop: -Spacing.lg,
     backgroundColor: Colors.bg, borderTopLeftRadius: Spacing.xl,

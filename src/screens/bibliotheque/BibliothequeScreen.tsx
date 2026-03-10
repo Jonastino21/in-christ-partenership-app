@@ -5,58 +5,65 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
+import { MaterialIcons } from '@expo/vector-icons';
 import { Colors, FontFamily, FontSize, Spacing, Radius, Shadow } from '../../constants';
 import { MOCK_BIBLIOTHEQUE } from '../../mock';
 import { useAuthStore } from '../../store/authStore';
 
 type Filtre = 'Tous' | 'Bible' | 'Livre' | 'Cours' | 'Cantiques';
-
 const FILTRES: Filtre[] = ['Tous', 'Bible', 'Livre', 'Cours', 'Cantiques'];
 
-const TYPE_COLORS: Record<string, { bg: string; color: string }> = {
-  'Bible':     { bg: '#EBF5FB', color: '#2980B9' },
-  'Livre':     { bg: '#F5EEF8', color: '#8E44AD' },
-  'Cours':     { bg: Colors.primary + '15', color: Colors.primary },
-  'Cantiques': { bg: '#FDF3E3', color: Colors.warning },
+const TYPE_CFG: Record<string, {
+  icon: keyof typeof MaterialIcons.glyphMap; bg: string; color: string;
+}> = {
+  Bible:     { icon: 'menu-book',       bg: Colors.infoLight,    color: Colors.info },
+  Livre:     { icon: 'auto-stories',    bg: '#F3E8FF',           color: '#7C3AED' },
+  Cours:     { icon: 'school',          bg: Colors.surfaceAlt,   color: Colors.primary },
+  Cantiques: { icon: 'music-note',      bg: Colors.warningLight, color: Colors.warning },
 };
 
+// ── Doc Card ──────────────────────────────────────────────
 const DocCard = ({ item, onPress }: {
-  item: typeof MOCK_BIBLIOTHEQUE[0];
-  onPress: () => void;
+  item: typeof MOCK_BIBLIOTHEQUE[0]; onPress: () => void;
 }) => {
-  const tc = TYPE_COLORS[item.type] ?? { bg: Colors.border, color: Colors.textLight };
+  const tc = TYPE_CFG[item.type] ?? { icon: 'description', bg: Colors.surfaceAlt, color: Colors.textLight };
   return (
-    <TouchableOpacity style={dc.card} onPress={onPress} activeOpacity={0.82}>
-      <View style={dc.emojiBox}>
-        <Text style={dc.emoji}>{item.emoji}</Text>
+    <TouchableOpacity style={dc.card} onPress={onPress} activeOpacity={0.85}>
+      <View style={[dc.iconBox, { backgroundColor: tc.bg }]}>
+        <MaterialIcons name={tc.icon} size={26} color={tc.color} />
       </View>
       <View style={dc.content}>
-        <View style={dc.topRow}>
+        <Text style={dc.titre} numberOfLines={2}>{item.titre}</Text>
+        <Text style={dc.auteur}>{item.auteur}</Text>
+        <View style={dc.footer}>
           <View style={[dc.typeBadge, { backgroundColor: tc.bg }]}>
             <Text style={[dc.typeText, { color: tc.color }]}>{item.type}</Text>
           </View>
-          {item.gratuit
-            ? <Text style={dc.gratuit}>✅ Gratuit</Text>
-            : <Text style={dc.locked}>🔒 Membre</Text>
-          }
+          <View style={dc.pageDot} />
+          <Text style={dc.pages}>{item.pages} p.</Text>
         </View>
-        <Text style={dc.titre} numberOfLines={2}>{item.titre}</Text>
-        <Text style={dc.auteur}>{item.auteur}</Text>
-        <Text style={dc.pages}>{item.pages} pages</Text>
       </View>
+      {item.gratuit
+        ? <View style={dc.gratuitBadge}>
+            <MaterialIcons name="lock-open" size={12} color={Colors.success} />
+            <Text style={dc.gratuitText}>Gratuit</Text>
+          </View>
+        : <View style={dc.lockBadge}>
+            <MaterialIcons name="lock" size={12} color={Colors.textLight} />
+          </View>
+      }
     </TouchableOpacity>
   );
 };
 
+// ── Detail Modal ──────────────────────────────────────────
 const DetailModal = ({ item, visible, onClose, isLogged, onLogin }: {
   item: typeof MOCK_BIBLIOTHEQUE[0] | null;
-  visible: boolean;
-  onClose: () => void;
-  isLogged: boolean;
-  onLogin: () => void;
+  visible: boolean; onClose: () => void;
+  isLogged: boolean; onLogin: () => void;
 }) => {
   if (!item) return null;
-  const tc = TYPE_COLORS[item.type] ?? { bg: Colors.border, color: Colors.textLight };
+  const tc = TYPE_CFG[item.type] ?? { icon: 'description', bg: Colors.surfaceAlt, color: Colors.textLight };
   const peutAcceder = item.gratuit || isLogged;
 
   return (
@@ -64,8 +71,11 @@ const DetailModal = ({ item, visible, onClose, isLogged, onLogin }: {
       <View style={dm.overlay}>
         <View style={dm.sheet}>
           <View style={dm.handle} />
+
           <View style={dm.header}>
-            <Text style={dm.emoji}>{item.emoji}</Text>
+            <View style={[dm.iconBox, { backgroundColor: tc.bg }]}>
+              <MaterialIcons name={tc.icon} size={32} color={tc.color} />
+            </View>
             <View style={dm.headerInfo}>
               <View style={[dm.typeBadge, { backgroundColor: tc.bg }]}>
                 <Text style={[dm.typeText, { color: tc.color }]}>{item.type}</Text>
@@ -84,7 +94,9 @@ const DetailModal = ({ item, visible, onClose, isLogged, onLogin }: {
             </View>
             <View style={dm.metaDivider} />
             <View style={dm.metaItem}>
-              <Text style={dm.metaVal}>{item.gratuit ? 'Gratuit' : 'Membre'}</Text>
+              <Text style={[dm.metaVal, { color: item.gratuit ? Colors.success : Colors.warning }]}>
+                {item.gratuit ? 'Gratuit' : 'Membre'}
+              </Text>
               <Text style={dm.metaLabel}>Accès</Text>
             </View>
             <View style={dm.metaDivider} />
@@ -96,11 +108,12 @@ const DetailModal = ({ item, visible, onClose, isLogged, onLogin }: {
 
           {peutAcceder ? (
             <TouchableOpacity style={dm.btnLire} onPress={onClose} activeOpacity={0.85}>
-              <Text style={dm.btnLireText}>📖  Lire le document</Text>
+              <MaterialIcons name="menu-book" size={18} color={Colors.primaryDark} />
+              <Text style={dm.btnLireText}>Lire le document</Text>
             </TouchableOpacity>
           ) : (
             <View style={dm.lockBox}>
-              <Text style={dm.lockEmoji}>🔒</Text>
+              <MaterialIcons name="lock" size={28} color={Colors.textLight} />
               <Text style={dm.lockText}>Ce document est réservé aux membres actifs</Text>
               <TouchableOpacity style={dm.btnLogin} onPress={onLogin} activeOpacity={0.85}>
                 <Text style={dm.btnLoginText}>Se connecter pour accéder</Text>
@@ -117,6 +130,7 @@ const DetailModal = ({ item, visible, onClose, isLogged, onLogin }: {
   );
 };
 
+// ── Écran principal ───────────────────────────────────────
 export const BibliothequeScreen = () => {
   const navigation = useNavigation<any>();
   const { isLogged } = useAuthStore();
@@ -132,41 +146,54 @@ export const BibliothequeScreen = () => {
 
   return (
     <SafeAreaView style={s.safe} edges={['top']}>
-      <StatusBar barStyle="light-content" backgroundColor={Colors.primaryDark} />
-      <ScrollView style={s.scroll} showsVerticalScrollIndicator={false}>
+      <StatusBar barStyle="dark-content" backgroundColor={Colors.bg} />
 
-        {/* Header */}
-        <View style={s.header}>
-          <View style={s.circle1} /><View style={s.circle2} />
-          <Text style={s.headerTitre}>📚 Bibliothèque</Text>
-          <Text style={s.headerSub}>Documents, livres et ressources spirituelles</Text>
-          {/* Barre de recherche */}
-          <View style={s.searchBar}>
-            <Text style={s.searchIcon}>🔍</Text>
-            <TextInput
-              style={s.searchInput}
-              value={search}
-              onChangeText={setSearch}
-              placeholder="Rechercher un document..."
-              placeholderTextColor={Colors.textLight}
-            />
-          </View>
-        </View>
+      {/* Header */}
+      <View style={s.headerBar}>
+        <Text style={s.headerTitle}>Bibliothèque</Text>
+      </View>
 
-        {/* Filtres */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.filtresScroll} contentContainerStyle={s.filtresContent}>
-          {FILTRES.map(f => (
-            <TouchableOpacity
-              key={f}
-              style={[s.filtreBtn, filtre === f && s.filtreBtnActive]}
-              onPress={() => setFiltre(f)}
-            >
-              <Text style={[s.filtreBtnText, filtre === f && s.filtreBtnTextActive]}>{f}</Text>
+      {/* Recherche */}
+      <View style={s.searchWrap}>
+        <View style={s.searchBar}>
+          <MaterialIcons name="search" size={20} color={Colors.textLight} />
+          <TextInput
+            style={s.searchInput}
+            value={search}
+            onChangeText={setSearch}
+            placeholder="Rechercher un document..."
+            placeholderTextColor={Colors.textXLight}
+          />
+          {search.length > 0 && (
+            <TouchableOpacity onPress={() => setSearch('')}>
+              <MaterialIcons name="close" size={18} color={Colors.textLight} />
             </TouchableOpacity>
-          ))}
-        </ScrollView>
+          )}
+        </View>
+      </View>
 
-        {/* Résultats */}
+      {/* Filtres */}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.filtresScroll} contentContainerStyle={s.filtresContent}>
+        {FILTRES.map(f => (
+          <TouchableOpacity
+            key={f}
+            style={[s.filtreBtn, filtre === f && s.filtreBtnActive]}
+            onPress={() => setFiltre(f)}
+            activeOpacity={0.8}
+          >
+            {f !== 'Tous' && (
+              <MaterialIcons
+                name={TYPE_CFG[f]?.icon ?? 'folder'}
+                size={13}
+                color={filtre === f ? Colors.primary : Colors.textLight}
+              />
+            )}
+            <Text style={[s.filtreBtnText, filtre === f && s.filtreBtnTextActive]}>{f}</Text>
+          </TouchableOpacity>
+        ))}
+      </ScrollView>
+
+      <ScrollView style={s.scroll} showsVerticalScrollIndicator={false}>
         <View style={s.section}>
           <Text style={s.count}>{filtered.length} document{filtered.length > 1 ? 's' : ''}</Text>
           {filtered.map(item => (
@@ -174,13 +201,12 @@ export const BibliothequeScreen = () => {
           ))}
           {filtered.length === 0 && (
             <View style={s.empty}>
-              <Text style={s.emptyEmoji}>📭</Text>
+              <MaterialIcons name="search-off" size={44} color={Colors.border} />
               <Text style={s.emptyText}>Aucun document trouvé</Text>
             </View>
           )}
         </View>
-
-        <View style={{ height: Spacing.huge }} />
+        <View style={{ height: 98 }} />
       </ScrollView>
 
       <DetailModal
@@ -194,69 +220,69 @@ export const BibliothequeScreen = () => {
   );
 };
 
+// ── Styles ────────────────────────────────────────────────
 const dc = StyleSheet.create({
-  card:     { flexDirection: 'row', gap: Spacing.md, backgroundColor: Colors.surface, borderRadius: Radius.xl, borderWidth: 1, borderColor: Colors.border, padding: Spacing.md, marginBottom: Spacing.sm, ...Shadow.sm },
-  emojiBox: { width: 56, height: 56, borderRadius: Radius.md, backgroundColor: Colors.bg, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
-  emoji:    { fontSize: 28 },
-  content:  { flex: 1, gap: Spacing.xxs },
-  topRow:   { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  typeBadge:{ borderRadius: Radius.round, paddingVertical: 3, paddingHorizontal: Spacing.sm },
-  typeText: { fontFamily: FontFamily.semiBold, fontSize: FontSize.xs },
-  gratuit:  { fontFamily: FontFamily.semiBold, fontSize: FontSize.xs, color: Colors.success },
-  locked:   { fontFamily: FontFamily.semiBold, fontSize: FontSize.xs, color: Colors.textLight },
-  titre:    { fontFamily: FontFamily.bold, fontSize: FontSize.md, color: Colors.textDark },
-  auteur:   { fontFamily: FontFamily.regular, fontSize: FontSize.xs, color: Colors.textMedium },
-  pages:    { fontFamily: FontFamily.regular, fontSize: FontSize.xs, color: Colors.textLight },
+  card:        { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, backgroundColor: Colors.surface, borderRadius: Radius.xl, borderWidth: 1, borderColor: Colors.border, padding: Spacing.md, marginBottom: Spacing.sm, ...Shadow.xs },
+  iconBox:     { width: 54, height: 54, borderRadius: Radius.lg, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  content:     { flex: 1, gap: 4 },
+  titre:       { fontFamily: FontFamily.bold, fontSize: FontSize.md, color: Colors.textDark, lineHeight: 20 },
+  auteur:      { fontFamily: FontFamily.regular, fontSize: FontSize.xs, color: Colors.textLight },
+  footer:      { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
+  typeBadge:   { borderRadius: Radius.round, paddingVertical: 2, paddingHorizontal: Spacing.sm },
+  typeText:    { fontFamily: FontFamily.semiBold, fontSize: 11 },
+  pageDot:     { width: 3, height: 3, borderRadius: 2, backgroundColor: Colors.border },
+  pages:       { fontFamily: FontFamily.regular, fontSize: FontSize.xs, color: Colors.textLight },
+  gratuitBadge:{ flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: Colors.successLight, borderRadius: Radius.round, paddingVertical: 4, paddingHorizontal: Spacing.sm },
+  gratuitText: { fontFamily: FontFamily.semiBold, fontSize: 11, color: Colors.success },
+  lockBadge:   { width: 30, height: 30, borderRadius: Radius.md, backgroundColor: Colors.surfaceAlt, alignItems: 'center', justifyContent: 'center' },
 });
 
 const dm = StyleSheet.create({
-  overlay:   { flex: 1, backgroundColor: Colors.overlay, justifyContent: 'flex-end' },
-  sheet:     { backgroundColor: Colors.surface, borderTopLeftRadius: Radius.xxl, borderTopRightRadius: Radius.xxl, padding: Spacing.xl, gap: Spacing.md },
-  handle:    { width: 40, height: 4, backgroundColor: Colors.border, borderRadius: 2, alignSelf: 'center' },
-  header:    { flexDirection: 'row', gap: Spacing.md, alignItems: 'flex-start' },
-  emoji:     { fontSize: 40, width: 56, textAlign: 'center' },
-  headerInfo:{ flex: 1, gap: Spacing.xs },
-  typeBadge: { alignSelf: 'flex-start', borderRadius: Radius.round, paddingVertical: 3, paddingHorizontal: Spacing.sm },
-  typeText:  { fontFamily: FontFamily.semiBold, fontSize: FontSize.xs },
-  titre:     { fontFamily: FontFamily.extraBold, fontSize: FontSize.xl, color: Colors.textDark },
-  auteur:    { fontFamily: FontFamily.regular, fontSize: FontSize.sm, color: Colors.textLight },
+  overlay:    { flex: 1, backgroundColor: Colors.overlay, justifyContent: 'flex-end' },
+  sheet:      { backgroundColor: Colors.surface, borderTopLeftRadius: Radius.xxl, borderTopRightRadius: Radius.xxl, padding: Spacing.xl, gap: Spacing.md },
+  handle:     { width: 40, height: 4, backgroundColor: Colors.border, borderRadius: 2, alignSelf: 'center' },
+  header:     { flexDirection: 'row', gap: Spacing.md, alignItems: 'flex-start' },
+  iconBox:    { width: 60, height: 60, borderRadius: Radius.xl, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  headerInfo: { flex: 1, gap: Spacing.xs },
+  typeBadge:  { alignSelf: 'flex-start', borderRadius: Radius.round, paddingVertical: 3, paddingHorizontal: Spacing.sm },
+  typeText:   { fontFamily: FontFamily.semiBold, fontSize: FontSize.xs },
+  titre:      { fontFamily: FontFamily.extraBold, fontSize: FontSize.xl, color: Colors.textDark, lineHeight: 26 },
+  auteur:     { fontFamily: FontFamily.regular, fontSize: FontSize.sm, color: Colors.textLight },
   description:{ fontFamily: FontFamily.regular, fontSize: FontSize.md, color: Colors.textMedium, lineHeight: 22 },
-  metaRow:   { flexDirection: 'row', backgroundColor: Colors.bg, borderRadius: Radius.lg, padding: Spacing.md },
-  metaItem:  { flex: 1, alignItems: 'center', gap: 2 },
-  metaVal:   { fontFamily: FontFamily.bold, fontSize: FontSize.md, color: Colors.textDark },
-  metaLabel: { fontFamily: FontFamily.regular, fontSize: FontSize.xs, color: Colors.textLight },
+  metaRow:    { flexDirection: 'row', backgroundColor: Colors.surfaceAlt, borderRadius: Radius.lg, padding: Spacing.md },
+  metaItem:   { flex: 1, alignItems: 'center', gap: 2 },
+  metaVal:    { fontFamily: FontFamily.bold, fontSize: FontSize.md, color: Colors.textDark },
+  metaLabel:  { fontFamily: FontFamily.regular, fontSize: FontSize.xs, color: Colors.textLight },
   metaDivider:{ width: 1, backgroundColor: Colors.border },
-  btnLire:   { backgroundColor: Colors.primary, borderRadius: Radius.md, paddingVertical: Spacing.md, alignItems: 'center', ...Shadow.sm },
-  btnLireText:{ fontFamily: FontFamily.bold, fontSize: FontSize.md, color: Colors.white },
-  lockBox:   { backgroundColor: '#FDEDEC', borderRadius: Radius.lg, padding: Spacing.lg, alignItems: 'center', gap: Spacing.sm, borderWidth: 1, borderColor: Colors.error + '33' },
-  lockEmoji: { fontSize: 32 },
-  lockText:  { fontFamily: FontFamily.medium, fontSize: FontSize.md, color: Colors.textMedium, textAlign: 'center' },
-  btnLogin:  { backgroundColor: Colors.primary, borderRadius: Radius.md, paddingVertical: Spacing.sm, paddingHorizontal: Spacing.xl },
+  btnLire:    { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing.sm, backgroundColor: Colors.gold, borderRadius: Radius.md, paddingVertical: Spacing.md, ...Shadow.sm },
+  btnLireText:{ fontFamily: FontFamily.bold, fontSize: FontSize.md, color: Colors.primaryDark },
+  lockBox:    { backgroundColor: Colors.surfaceAlt, borderRadius: Radius.lg, padding: Spacing.lg, alignItems: 'center', gap: Spacing.sm },
+  lockText:   { fontFamily: FontFamily.medium, fontSize: FontSize.md, color: Colors.textMedium, textAlign: 'center', lineHeight: 22 },
+  btnLogin:   { backgroundColor: Colors.primary, borderRadius: Radius.md, paddingVertical: Spacing.sm, paddingHorizontal: Spacing.xl },
   btnLoginText:{ fontFamily: FontFamily.bold, fontSize: FontSize.sm, color: Colors.white },
-  btnClose:  { borderWidth: 2, borderColor: Colors.border, borderRadius: Radius.md, paddingVertical: Spacing.md, alignItems: 'center' },
+  btnClose:   { borderWidth: 1.5, borderColor: Colors.border, borderRadius: Radius.md, paddingVertical: Spacing.md, alignItems: 'center' },
   btnCloseText:{ fontFamily: FontFamily.bold, fontSize: FontSize.md, color: Colors.textMedium },
 });
 
 const s = StyleSheet.create({
   safe:   { flex: 1, backgroundColor: Colors.bg },
   scroll: { flex: 1 },
-  header: { backgroundColor: Colors.primary, paddingHorizontal: Spacing.lg, paddingTop: Spacing.xl, paddingBottom: Spacing.xxl, overflow: 'hidden', gap: Spacing.md },
-  circle1:{ position: 'absolute', width: 220, height: 220, borderRadius: 110, borderWidth: 1, borderColor: 'rgba(212,175,55,0.12)', top: -70, right: -70 },
-  circle2:{ position: 'absolute', width: 120, height: 120, borderRadius: 60, backgroundColor: 'rgba(212,175,55,0.06)', bottom: -30, left: -20 },
-  headerTitre:  { fontFamily: FontFamily.extraBold, fontSize: FontSize.xxl, color: Colors.white },
-  headerSub:    { fontFamily: FontFamily.regular, fontSize: FontSize.sm, color: 'rgba(255,255,255,0.6)' },
-  searchBar:    { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.15)', borderRadius: Radius.md, paddingHorizontal: Spacing.md, gap: Spacing.sm },
-  searchIcon:   { fontSize: 16 },
-  searchInput:  { flex: 1, fontFamily: FontFamily.regular, fontSize: FontSize.md, color: Colors.white, paddingVertical: Spacing.sm },
-  filtresScroll:   { flexGrow: 0 },
-  filtresContent:  { paddingHorizontal: Spacing.lg, paddingVertical: Spacing.md, gap: Spacing.sm },
-  filtreBtn:       { borderWidth: 1.5, borderColor: Colors.border, borderRadius: Radius.round, paddingVertical: Spacing.xs + 2, paddingHorizontal: Spacing.md, backgroundColor: Colors.surface },
-  filtreBtnActive: { borderColor: Colors.primary, backgroundColor: Colors.primary + '12' },
-  filtreBtnText:   { fontFamily: FontFamily.semiBold, fontSize: FontSize.sm, color: Colors.textMedium },
+  headerBar:   { paddingHorizontal: Spacing.lg, paddingVertical: Spacing.md },
+  headerTitle: { fontFamily: FontFamily.extraBold, fontSize: FontSize.xxl, color: Colors.textDark },
+
+  searchWrap: { paddingHorizontal: Spacing.lg, paddingBottom: Spacing.sm },
+  searchBar:  { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, backgroundColor: Colors.surface, borderRadius: Radius.lg, borderWidth: 1, borderColor: Colors.border, paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm },
+  searchInput:{ flex: 1, fontFamily: FontFamily.regular, fontSize: FontSize.md, color: Colors.textDark, padding: 0 },
+
+  filtresScroll:       { flexGrow: 0 },
+  filtresContent:      { paddingHorizontal: Spacing.lg, paddingBottom: Spacing.md, gap: Spacing.sm },
+  filtreBtn:           { flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1.5, borderColor: Colors.border, borderRadius: Radius.round, paddingVertical: Spacing.xs + 1, paddingHorizontal: Spacing.md, backgroundColor: Colors.surface },
+  filtreBtnActive:     { borderColor: Colors.primary, backgroundColor: Colors.primary + '10' },
+  filtreBtnText:       { fontFamily: FontFamily.semiBold, fontSize: FontSize.sm, color: Colors.textMedium },
   filtreBtnTextActive: { color: Colors.primary },
+
   section:  { paddingHorizontal: Spacing.lg },
   count:    { fontFamily: FontFamily.regular, fontSize: FontSize.sm, color: Colors.textLight, marginBottom: Spacing.md },
   empty:    { alignItems: 'center', padding: Spacing.xxl, gap: Spacing.md },
-  emptyEmoji: { fontSize: 48 },
-  emptyText:  { fontFamily: FontFamily.regular, fontSize: FontSize.md, color: Colors.textLight },
+  emptyText:{ fontFamily: FontFamily.regular, fontSize: FontSize.md, color: Colors.textLight },
 });

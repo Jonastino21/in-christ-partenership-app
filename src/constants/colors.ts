@@ -9,25 +9,33 @@ export const Colors = {
   goldDark:     '#B8942A',
   goldLight:    '#E8C84A',
 
-  // Surfaces
-  bg:           '#F0F4F8',
+  // Surfaces — plus blanc, moins bleuté
+  bg:           '#F7F8FA',
   surface:      '#FFFFFF',
-  border:       '#E2E8F0',
+  surfaceAlt:   '#F0F3F7',
+  border:       '#EAECF0',
+  borderLight:  '#F2F4F7',
 
-  // Textes
-  textDark:     '#2D3748',
-  textMedium:   '#4A5568',
-  textLight:    '#718096',
+  // Textes — plus contrastés
+  textDark:     '#111827',
+  textMedium:   '#374151',
+  textLight:    '#6B7280',
+  textXLight:   '#9CA3AF',
 
   // États
-  success:      '#27AE60',
-  warning:      '#F39C12',
-  error:        '#E74C3C',
-  info:         '#2980B9',
+  success:      '#16A34A',
+  successLight: '#DCFCE7',
+  warning:      '#D97706',
+  warningLight: '#FEF3C7',
+  error:        '#DC2626',
+  errorLight:   '#FEE2E2',
+  info:         '#2563EB',
+  infoLight:    '#DBEAFE',
 
   // Divers
   white:        '#FFFFFF',
   black:        '#000000',
   transparent:  'transparent',
-  overlay:      'rgba(0,0,0,0.5)',
+  overlay:      'rgba(0,0,0,0.45)',
+  overlayLight: 'rgba(0,0,0,0.25)',
 };

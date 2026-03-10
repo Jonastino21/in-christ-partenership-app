@@ -3,47 +3,61 @@ import {
   Modal, View, Text, StyleSheet,
   ScrollView, TouchableOpacity,
 } from 'react-native';
+import { MaterialIcons } from '@expo/vector-icons';
 import { Colors, FontFamily, FontSize, Spacing, Radius, Shadow } from '../../constants';
 import { useNotifStore, Notif } from '../../store/notifStore';
 
-const TYPE_EMOJI: Record<Notif['type'], string> = {
-  yms:        '📚',
-  don:        '💝',
-  communaute: '💬',
-  general:    '🔔',
+const TYPE_CFG: Record<Notif['type'], {
+  icon: keyof typeof MaterialIcons.glyphMap; bg: string; color: string;
+}> = {
+  yms:        { icon: 'school',              bg: Colors.surfaceAlt,   color: Colors.primary },
+  don:        { icon: 'volunteer-activism',  bg: Colors.successLight, color: Colors.success },
+  communaute: { icon: 'forum',              bg: '#F3E8FF',           color: '#7C3AED' },
+  general:    { icon: 'notifications',      bg: Colors.infoLight,    color: Colors.info },
 };
 
-const NotifItem = ({ notif, onPress }: { notif: Notif; onPress: () => void }) => {
-  const date = new Date(notif.date);
-  const diff = Math.floor((Date.now() - date.getTime()) / 60000);
-  const label = diff < 60
-    ? `Il y a ${diff} min`
-    : diff < 1440
-    ? `Il y a ${Math.floor(diff / 60)}h`
-    : `Il y a ${Math.floor(diff / 1440)}j`;
+// ── Temps relatif ─────────────────────────────────────────
+const tempsRelatif = (date: string) => {
+  const diff = Math.floor((Date.now() - new Date(date).getTime()) / 60000);
+  if (diff < 1)   return "À l'instant";
+  if (diff < 60)  return `Il y a ${diff} min`;
+  if (diff < 1440)return `Il y a ${Math.floor(diff / 60)}h`;
+  return `Il y a ${Math.floor(diff / 1440)}j`;
+};
 
+// ── Notif Item ────────────────────────────────────────────
+const NotifItem = ({ notif, onPress, isLast }: {
+  notif: Notif; onPress: () => void; isLast: boolean;
+}) => {
+  const cfg = TYPE_CFG[notif.type] ?? TYPE_CFG.general;
   return (
-    <TouchableOpacity
-      style={[ni.row, !notif.lue && ni.rowUnread]}
-      onPress={onPress}
-      activeOpacity={0.75}
-    >
-      <View style={[ni.iconBox, !notif.lue && ni.iconBoxUnread]}>
-        <Text style={ni.icon}>{TYPE_EMOJI[notif.type]}</Text>
-      </View>
-      <View style={ni.content}>
-        <Text style={[ni.titre, !notif.lue && ni.titreUnread]}>{notif.titre}</Text>
-        <Text style={ni.corps} numberOfLines={2}>{notif.corps}</Text>
-        <Text style={ni.date}>{label}</Text>
-      </View>
-      {!notif.lue && <View style={ni.dot} />}
-    </TouchableOpacity>
+    <>
+      <TouchableOpacity
+        style={[ni.row, !notif.lue && ni.rowUnread]}
+        onPress={onPress}
+        activeOpacity={0.78}
+      >
+        <View style={[ni.iconBox, { backgroundColor: cfg.bg }]}>
+          <MaterialIcons name={cfg.icon} size={20} color={cfg.color} />
+        </View>
+        <View style={ni.content}>
+          <Text style={[ni.titre, !notif.lue && ni.titreUnread]} numberOfLines={1}>
+            {notif.titre}
+          </Text>
+          <Text style={ni.corps} numberOfLines={2}>{notif.corps}</Text>
+          <Text style={ni.date}>{tempsRelatif(notif.date)}</Text>
+        </View>
+        {!notif.lue && <View style={ni.dot} />}
+      </TouchableOpacity>
+      {!isLast && <View style={ni.sep} />}
+    </>
   );
 };
 
+// ── Panel ─────────────────────────────────────────────────
 interface Props {
-  visible:  boolean;
-  onClose:  () => void;
+  visible: boolean;
+  onClose: () => void;
 }
 
 export const NotifPanel = ({ visible, onClose }: Props) => {
@@ -56,38 +70,44 @@ export const NotifPanel = ({ visible, onClose }: Props) => {
           <View style={s.handle} />
 
           <View style={s.header}>
-            <Text style={s.titre}>🔔 Notifications</Text>
+            <View style={s.headerLeft}>
+              <Text style={s.titre}>Notifications</Text>
+              {nonLues > 0 && (
+                <View style={s.countBadge}>
+                  <Text style={s.countBadgeText}>{nonLues}</Text>
+                </View>
+              )}
+            </View>
             {nonLues > 0 && (
-              <TouchableOpacity onPress={markAllAsRead}>
-                <Text style={s.markAll}>Tout lire</Text>
+              <TouchableOpacity style={s.markAllBtn} onPress={markAllAsRead} activeOpacity={0.7}>
+                <MaterialIcons name="done-all" size={16} color={Colors.primary} />
+                <Text style={s.markAllText}>Tout lire</Text>
               </TouchableOpacity>
             )}
           </View>
 
-          {nonLues > 0 && (
-            <View style={s.unreadBanner}>
-              <Text style={s.unreadText}>{nonLues} non lue{nonLues > 1 ? 's' : ''}</Text>
-            </View>
-          )}
-
           <ScrollView showsVerticalScrollIndicator={false} style={s.list}>
             {notifs.length === 0 ? (
               <View style={s.empty}>
-                <Text style={s.emptyEmoji}>📭</Text>
+                <MaterialIcons name="notifications-none" size={44} color={Colors.border} />
                 <Text style={s.emptyText}>Aucune notification</Text>
               </View>
             ) : (
-              notifs.map((n, i) => (
-                <View key={n.id}>
-                  <NotifItem notif={n} onPress={() => markAsRead(n.id)} />
-                  {i < notifs.length - 1 && <View style={s.divider} />}
-                </View>
-              ))
+              <View style={s.listCard}>
+                {notifs.map((n, i, arr) => (
+                  <NotifItem
+                    key={n.id}
+                    notif={n}
+                    onPress={() => markAsRead(n.id)}
+                    isLast={i === arr.length - 1}
+                  />
+                ))}
+              </View>
             )}
             <View style={{ height: Spacing.xl }} />
           </ScrollView>
 
-          <TouchableOpacity style={s.closeBtn} onPress={onClose}>
+          <TouchableOpacity style={s.closeBtn} onPress={onClose} activeOpacity={0.85}>
             <Text style={s.closeBtnText}>Fermer</Text>
           </TouchableOpacity>
         </View>
@@ -96,34 +116,38 @@ export const NotifPanel = ({ visible, onClose }: Props) => {
   );
 };
 
+// ── Styles ────────────────────────────────────────────────
 const ni = StyleSheet.create({
   row:          { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.md, padding: Spacing.md },
-  rowUnread:    { backgroundColor: Colors.primary + '06' },
-  iconBox:      { width: 44, height: 44, borderRadius: Radius.md, backgroundColor: Colors.bg, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
-  iconBoxUnread:{ backgroundColor: Colors.primary + '15' },
-  icon:         { fontSize: 22 },
-  content:      { flex: 1, gap: 2 },
+  rowUnread:    { backgroundColor: Colors.primary + '05' },
+  iconBox:      { width: 42, height: 42, borderRadius: Radius.lg, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  content:      { flex: 1, gap: 3 },
   titre:        { fontFamily: FontFamily.medium, fontSize: FontSize.md, color: Colors.textDark },
   titreUnread:  { fontFamily: FontFamily.bold },
-  corps:        { fontFamily: FontFamily.regular, fontSize: FontSize.sm, color: Colors.textMedium, lineHeight: 18 },
-  date:         { fontFamily: FontFamily.regular, fontSize: FontSize.xs, color: Colors.textLight },
+  corps:        { fontFamily: FontFamily.regular, fontSize: FontSize.sm, color: Colors.textLight, lineHeight: 18 },
+  date:         { fontFamily: FontFamily.regular, fontSize: FontSize.xs, color: Colors.textXLight },
   dot:          { width: 8, height: 8, borderRadius: 4, backgroundColor: Colors.primary, marginTop: 6, flexShrink: 0 },
+  sep:          { height: 1, backgroundColor: Colors.border, marginHorizontal: Spacing.md },
 });
 
 const s = StyleSheet.create({
   overlay:      { flex: 1, backgroundColor: Colors.overlay, justifyContent: 'flex-end' },
-  sheet:        { backgroundColor: Colors.surface, borderTopLeftRadius: Radius.xxl, borderTopRightRadius: Radius.xxl, padding: Spacing.xl, maxHeight: '85%' },
-  handle:       { width: 40, height: 4, backgroundColor: Colors.border, borderRadius: 2, alignSelf: 'center', marginBottom: Spacing.md },
-  header:       { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: Spacing.sm },
+  sheet:        { backgroundColor: Colors.surface, borderTopLeftRadius: Radius.xxl, borderTopRightRadius: Radius.xxl, padding: Spacing.xl, maxHeight: '88%', gap: Spacing.md },
+  handle:       { width: 40, height: 4, backgroundColor: Colors.border, borderRadius: 2, alignSelf: 'center' },
+
+  header:       { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  headerLeft:   { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   titre:        { fontFamily: FontFamily.extraBold, fontSize: FontSize.xl, color: Colors.textDark },
-  markAll:      { fontFamily: FontFamily.semiBold, fontSize: FontSize.sm, color: Colors.primary },
-  unreadBanner: { backgroundColor: Colors.primary + '12', borderRadius: Radius.md, padding: Spacing.sm, marginBottom: Spacing.sm, alignItems: 'center' },
-  unreadText:   { fontFamily: FontFamily.semiBold, fontSize: FontSize.sm, color: Colors.primary },
-  list:         { marginBottom: Spacing.md },
-  divider:      { height: 1, backgroundColor: Colors.border, marginLeft: 60 },
-  empty:        { alignItems: 'center', padding: Spacing.xxl, gap: Spacing.md },
-  emptyEmoji:   { fontSize: 48 },
+  countBadge:   { minWidth: 22, height: 22, borderRadius: 11, backgroundColor: Colors.error, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 },
+  countBadgeText:{ fontFamily: FontFamily.extraBold, fontSize: 11, color: Colors.white },
+  markAllBtn:   { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  markAllText:  { fontFamily: FontFamily.semiBold, fontSize: FontSize.sm, color: Colors.primary },
+
+  list:         { },
+  listCard:     { backgroundColor: Colors.surface, borderRadius: Radius.xl, borderWidth: 1, borderColor: Colors.border, overflow: 'hidden', ...Shadow.xs },
+  empty:        { alignItems: 'center', padding: Spacing.xxxl, gap: Spacing.md },
   emptyText:    { fontFamily: FontFamily.regular, fontSize: FontSize.md, color: Colors.textLight },
-  closeBtn:     { backgroundColor: Colors.primary, borderRadius: Radius.md, paddingVertical: Spacing.md, alignItems: 'center' },
+
+  closeBtn:     { backgroundColor: Colors.primary, borderRadius: Radius.md, paddingVertical: Spacing.md, alignItems: 'center', ...Shadow.sm },
   closeBtnText: { fontFamily: FontFamily.bold, fontSize: FontSize.md, color: Colors.white },
 });

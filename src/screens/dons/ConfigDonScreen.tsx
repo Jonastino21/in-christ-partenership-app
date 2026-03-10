@@ -5,34 +5,22 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
+import { MaterialIcons } from '@expo/vector-icons';
 import { Colors, FontFamily, FontSize, Spacing, Radius, Shadow } from '../../constants';
-import { Button } from '../../components/ui/Button';
-import { Input }  from '../../components/ui/Input';
-import type { Periodicite, CanalNotification } from '../../types';
-
-const PERIODICITES: { key: Periodicite; label: string }[] = [
-  { key: 'semaine_1', label: '1ère semaine' },
-  { key: 'semaine_2', label: '2ème semaine' },
-  { key: 'semaine_3', label: '3ème semaine' },
-  { key: 'semaine_4', label: '4ème semaine' },
-];
-
-const CANAUX: { key: CanalNotification; label: string; emoji: string }[] = [
-  { key: 'push',      label: 'Notification push', emoji: '🔔' },
-  { key: 'email',     label: 'Email',              emoji: '📧' },
-  { key: 'whatsapp',  label: 'WhatsApp',           emoji: '💬' },
-];
+import { Input } from '../../components/ui/Input';
+import { formatMontant } from '../../utils/format';
 
 const MONTANTS_RAPIDES = [50000, 100000, 200000, 500000];
 
+// Jours du mois 1→28
+const JOURS = Array.from({ length: 28 }, (_, i) => i + 1);
+
 export const ConfigDonScreen = () => {
   const navigation = useNavigation<any>();
-
-  const [montant,     setMontant]     = useState('100000');
-  const [periodicite, setPeriodicite] = useState<Periodicite>('semaine_1');
-  const [canal,       setCanal]       = useState<CanalNotification>('push');
-  const [saved,       setSaved]       = useState(false);
-  const [loading,     setLoading]     = useState(false);
+  const [montant,  setMontant]  = useState('100000');
+  const [jour,     setJour]     = useState<number>(5);
+  const [loading,  setLoading]  = useState(false);
+  const [saved,    setSaved]    = useState(false);
 
   const handleSave = async () => {
     setLoading(true);
@@ -44,104 +32,140 @@ export const ConfigDonScreen = () => {
 
   return (
     <SafeAreaView style={s.safe} edges={['top']}>
-      <StatusBar barStyle="light-content" backgroundColor={Colors.primaryDark} />
+      <StatusBar barStyle="dark-content" backgroundColor={Colors.bg} />
 
       <View style={s.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={s.backBtn}>
-          <Text style={s.backText}>← Retour</Text>
+        <TouchableOpacity onPress={() => navigation.goBack()} style={s.backBtn} activeOpacity={0.7}>
+          <MaterialIcons name="arrow-back" size={22} color={Colors.textDark} />
         </TouchableOpacity>
-        <Text style={s.headerTitre}>⚙️ Configurer mes dons</Text>
-        <Text style={s.headerSub}>Rappels automatiques de partenariat</Text>
+        <Text style={s.headerTitle}>Mon partenariat</Text>
+        <View style={{ width: 36 }} />
       </View>
 
-      <ScrollView style={s.scroll} contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
+      <ScrollView style={s.scroll} showsVerticalScrollIndicator={false}>
+        <View style={s.content}>
 
-        {/* Montant cible */}
-        <View style={s.section}>
-          <Text style={s.sectionTitle}>Montant mensuel cible</Text>
-          <Input
-            label=""
-            value={montant}
-            onChangeText={setMontant}
-            placeholder="100000"
-            keyboardType="numeric"
-          />
-          <View style={s.montantsRapides}>
-            {MONTANTS_RAPIDES.map(m => (
-              <TouchableOpacity
-                key={m}
-                style={[s.montantBtn, montant === String(m) && s.montantBtnActive]}
-                onPress={() => setMontant(String(m))}
-              >
-                <Text style={[s.montantBtnText, montant === String(m) && s.montantBtnTextActive]}>
-                  {m.toLocaleString()} Ar
-                </Text>
-              </TouchableOpacity>
-            ))}
+          {/* Explication */}
+          <View style={s.infoBanner}>
+            <MaterialIcons name="info-outline" size={18} color={Colors.primary} />
+            <Text style={s.infoText}>
+              Choisissez le jour du mois et le montant de votre don mensuel.
+              Nous vous enverrons un SMS de rappel la veille et une notification le jour J.
+            </Text>
           </View>
-        </View>
 
-        {/* Semaine de rappel */}
-        <View style={s.section}>
-          <Text style={s.sectionTitle}>Semaine de rappel</Text>
-          <Text style={s.sectionSub}>Quand souhaitez-vous être rappelé chaque mois ?</Text>
-          <View style={s.perioGrid}>
-            {PERIODICITES.map(p => (
-              <TouchableOpacity
-                key={p.key}
-                style={[s.perioBtn, periodicite === p.key && s.perioBtnActive]}
-                onPress={() => setPeriodicite(p.key)}
-              >
-                <Text style={[s.perioBtnText, periodicite === p.key && s.perioBtnTextActive]}>
-                  {p.label}
-                </Text>
-              </TouchableOpacity>
-            ))}
+          {/* Montant */}
+          <View style={s.section}>
+            <Text style={s.sectionTitle}>Montant mensuel</Text>
+            <View style={s.rapidesRow}>
+              {MONTANTS_RAPIDES.map(m => (
+                <TouchableOpacity
+                  key={m}
+                  style={[s.rapideBtn, montant === String(m) && s.rapideBtnActive]}
+                  onPress={() => setMontant(String(m))}
+                  activeOpacity={0.8}
+                >
+                  <Text style={[s.rapideBtnText, montant === String(m) && s.rapideBtnTextActive]}>
+                    {formatMontant(m)}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+            <Input
+              label="Montant personnalisé (Ar)"
+              value={montant}
+              onChangeText={setMontant}
+              placeholder="ex: 150000"
+              keyboardType="numeric"
+            />
           </View>
-        </View>
 
-        {/* Canal de notification */}
-        <View style={s.section}>
-          <Text style={s.sectionTitle}>Canal de rappel</Text>
-          <View style={s.canauxList}>
-            {CANAUX.map(c => (
-              <TouchableOpacity
-                key={c.key}
-                style={[s.canalRow, canal === c.key && s.canalRowActive]}
-                onPress={() => setCanal(c.key)}
-                activeOpacity={0.8}
-              >
-                <Text style={s.canalEmoji}>{c.emoji}</Text>
-                <Text style={[s.canalLabel, canal === c.key && s.canalLabelActive]}>{c.label}</Text>
-                <View style={[s.radio, canal === c.key && s.radioActive]}>
-                  {canal === c.key && <View style={s.radioDot} />}
+          {/* Jour du mois */}
+          <View style={s.section}>
+            <Text style={s.sectionTitle}>Jour de paiement</Text>
+            <Text style={s.sectionSub}>Le {jour} de chaque mois</Text>
+            <View style={s.joursGrid}>
+              {JOURS.map(j => (
+                <TouchableOpacity
+                  key={j}
+                  style={[s.jourBtn, jour === j && s.jourBtnActive]}
+                  onPress={() => setJour(j)}
+                  activeOpacity={0.8}
+                >
+                  <Text style={[s.jourBtnText, jour === j && s.jourBtnTextActive]}>
+                    {j}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+
+          {/* Rappels — info seulement */}
+          <View style={s.section}>
+            <Text style={s.sectionTitle}>Rappels automatiques</Text>
+            <Text style={s.sectionSub}>
+              Vous serez rappelé du {jour > 5 ? jour - 5 : 1} au {jour} de chaque mois.
+            </Text>
+            <View style={s.rappelsCard}>
+              <View style={s.rappelRow}>
+                <View style={s.rappelIconBox}>
+                  <MaterialIcons name="sms" size={18} color={Colors.primary} />
                 </View>
-              </TouchableOpacity>
-            ))}
+                <View style={s.rappelContent}>
+                  <Text style={s.rappelLabel}>SMS - J-5 à J-1</Text>
+                  <Text style={s.rappelDesc}>
+                    Un SMS vous sera envoyé chaque jour du {jour > 5 ? jour - 5 : 1} au {jour - 1 > 0 ? jour - 1 : 'dernier du mois précédent'} pour vous préparer.
+                  </Text>
+                </View>
+                <MaterialIcons name="check-circle" size={18} color={Colors.success} />
+              </View>
+              <View style={s.rappelSep} />
+              <View style={s.rappelRow}>
+                <View style={s.rappelIconBox}>
+                  <MaterialIcons name="notifications" size={18} color={Colors.primary} />
+                </View>
+                <View style={s.rappelContent}>
+                  <Text style={s.rappelLabel}>Notification - Jour J</Text>
+                  <Text style={s.rappelDesc}>
+                    Le {jour} du mois, une notification apparaîtra sur votre téléphone pour vous inviter à donner.
+                  </Text>
+                </View>
+                <MaterialIcons name="check-circle" size={18} color={Colors.success} />
+              </View>
+              <View style={s.rappelSep} />
+              <View style={s.rappelRow}>
+                <View style={s.rappelIconBox}>
+                  <MaterialIcons name="favorite-outline" size={18} color={Colors.gold} />
+                </View>
+                <View style={s.rappelContent}>
+                  <Text style={s.rappelLabel}>Un rappel bienveillant</Text>
+                  <Text style={s.rappelDesc}>
+                    Tout ceci dans un esprit de grâce - pas de pression, juste un petit rappel fraternel.
+                  </Text>
+                </View>
+              </View>
+            </View>
           </View>
+
+          {/* Sauvegarder */}
+          {saved && (
+            <View style={s.savedBanner}>
+              <MaterialIcons name="check-circle" size={16} color={Colors.success} />
+              <Text style={s.savedText}>Configuration sauvegardée !</Text>
+            </View>
+          )}
+          <TouchableOpacity
+            style={[s.saveBtn, loading && { opacity: 0.65 }]}
+            onPress={handleSave}
+            disabled={loading}
+            activeOpacity={0.85}
+          >
+            <MaterialIcons name={saved ? 'check' : 'save'} size={18} color={Colors.primaryDark} />
+            <Text style={s.saveBtnText}>{loading ? 'Sauvegarde...' : 'Enregistrer mon partenariat'}</Text>
+          </TouchableOpacity>
+
         </View>
-
-        {/* Résumé */}
-        <View style={s.section}>
-          <View style={s.resumeCard}>
-            <Text style={s.resumeTitle}>📋 Résumé de la configuration</Text>
-            <Text style={s.resumeItem}>💰 Montant cible : {Number(montant).toLocaleString()} Ar / mois</Text>
-            <Text style={s.resumeItem}>📅 Rappel : {PERIODICITES.find(p => p.key === periodicite)?.label} du mois</Text>
-            <Text style={s.resumeItem}>🔔 Canal : {CANAUX.find(c => c.key === canal)?.label}</Text>
-          </View>
-        </View>
-
-        {saved && (
-          <View style={s.savedBanner}>
-            <Text style={s.savedText}>✅ Configuration sauvegardée !</Text>
-          </View>
-        )}
-
-        <View style={s.section}>
-          <Button label="Sauvegarder la configuration" onPress={handleSave} loading={loading} fullWidth size="lg" />
-        </View>
-
-        <View style={{ height: Spacing.huge }} />
+        <View style={{ height: 98 }} />
       </ScrollView>
     </SafeAreaView>
   );
@@ -149,44 +173,42 @@ export const ConfigDonScreen = () => {
 
 const s = StyleSheet.create({
   safe:   { flex: 1, backgroundColor: Colors.bg },
-  header: { backgroundColor: Colors.primary, paddingHorizontal: Spacing.lg, paddingTop: Spacing.sm, paddingBottom: Spacing.xl, gap: Spacing.xxs },
-  backBtn:    { paddingVertical: Spacing.xs },
-  backText:   { fontFamily: FontFamily.medium, fontSize: FontSize.md, color: 'rgba(255,255,255,0.75)' },
-  headerTitre:{ fontFamily: FontFamily.extraBold, fontSize: FontSize.xl, color: Colors.white },
-  headerSub:  { fontFamily: FontFamily.regular, fontSize: FontSize.sm, color: 'rgba(255,255,255,0.6)' },
+  scroll: { flex: 1 },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: Spacing.lg, paddingVertical: Spacing.md },
+  backBtn:     { width: 36, height: 36, borderRadius: Radius.md, backgroundColor: Colors.surface, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: Colors.border },
+  headerTitle: { fontFamily: FontFamily.bold, fontSize: FontSize.lg, color: Colors.textDark },
 
-  scroll:   { flex: 1 },
-  content:  { paddingBottom: Spacing.huge },
-  section:  { paddingHorizontal: Spacing.lg, paddingTop: Spacing.xl, gap: Spacing.sm },
-  sectionTitle: { fontFamily: FontFamily.bold, fontSize: FontSize.lg, color: Colors.textDark },
-  sectionSub:   { fontFamily: FontFamily.regular, fontSize: FontSize.sm, color: Colors.textLight },
+  content:     { padding: Spacing.lg, gap: Spacing.xl },
+  section:     { gap: Spacing.md },
+  sectionTitle:{ fontFamily: FontFamily.bold, fontSize: FontSize.lg, color: Colors.textDark },
+  sectionSub:  { fontFamily: FontFamily.medium, fontSize: FontSize.sm, color: Colors.primary, marginTop: -Spacing.xs },
 
-  montantsRapides:      { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
-  montantBtn:           { borderWidth: 1.5, borderColor: Colors.border, borderRadius: Radius.md, paddingVertical: Spacing.sm, paddingHorizontal: Spacing.md },
-  montantBtnActive:     { borderColor: Colors.primary, backgroundColor: Colors.primary + '12' },
-  montantBtnText:       { fontFamily: FontFamily.semiBold, fontSize: FontSize.sm, color: Colors.textMedium },
-  montantBtnTextActive: { color: Colors.primary },
+  infoBanner: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.sm, backgroundColor: Colors.infoLight, borderRadius: Radius.lg, padding: Spacing.md, borderLeftWidth: 3, borderLeftColor: Colors.primary },
+  infoText:   { flex: 1, fontFamily: FontFamily.regular, fontSize: FontSize.sm, color: Colors.primary, lineHeight: 20 },
 
-  perioGrid:         { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
-  perioBtn:          { flex: 1, minWidth: '45%', borderWidth: 1.5, borderColor: Colors.border, borderRadius: Radius.md, paddingVertical: Spacing.sm, alignItems: 'center' },
-  perioBtnActive:    { borderColor: Colors.primary, backgroundColor: Colors.primary + '12' },
-  perioBtnText:      { fontFamily: FontFamily.semiBold, fontSize: FontSize.sm, color: Colors.textMedium },
-  perioBtnTextActive:{ color: Colors.primary },
+  rapidesRow:          { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
+  rapideBtn:           { borderWidth: 1.5, borderColor: Colors.border, borderRadius: Radius.md, paddingVertical: Spacing.sm, paddingHorizontal: Spacing.md, backgroundColor: Colors.surface },
+  rapideBtnActive:     { borderColor: Colors.primary, backgroundColor: Colors.primary + '12' },
+  rapideBtnText:       { fontFamily: FontFamily.semiBold, fontSize: FontSize.sm, color: Colors.textMedium },
+  rapideBtnTextActive: { color: Colors.primary },
 
-  canauxList:     { backgroundColor: Colors.surface, borderRadius: Radius.lg, borderWidth: 1, borderColor: Colors.border, overflow: 'hidden', ...Shadow.sm },
-  canalRow:       { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, padding: Spacing.md, borderBottomWidth: 1, borderBottomColor: Colors.border },
-  canalRowActive: { backgroundColor: Colors.primary + '08' },
-  canalEmoji:     { fontSize: 22, width: 32, textAlign: 'center' },
-  canalLabel:     { flex: 1, fontFamily: FontFamily.medium, fontSize: FontSize.md, color: Colors.textDark },
-  canalLabelActive: { color: Colors.primary },
-  radio:          { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: Colors.border, alignItems: 'center', justifyContent: 'center' },
-  radioActive:    { borderColor: Colors.primary },
-  radioDot:       { width: 10, height: 10, borderRadius: 5, backgroundColor: Colors.primary },
+  joursGrid:          { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
+  jourBtn:            { width: 44, height: 44, borderRadius: Radius.md, borderWidth: 1.5, borderColor: Colors.border, backgroundColor: Colors.surface, alignItems: 'center', justifyContent: 'center' },
+  jourBtnActive:      { borderColor: Colors.primary, backgroundColor: Colors.primary },
+  jourBtnText:        { fontFamily: FontFamily.semiBold, fontSize: FontSize.sm, color: Colors.textMedium },
+  jourBtnTextActive:  { color: Colors.white },
 
-  resumeCard:  { backgroundColor: Colors.primary + '10', borderRadius: Radius.lg, borderWidth: 1, borderColor: Colors.primary + '25', padding: Spacing.md, gap: Spacing.sm },
-  resumeTitle: { fontFamily: FontFamily.bold, fontSize: FontSize.md, color: Colors.primary },
-  resumeItem:  { fontFamily: FontFamily.regular, fontSize: FontSize.sm, color: Colors.textMedium },
+  rappelsCard:   { backgroundColor: Colors.surface, borderRadius: Radius.xl, borderWidth: 1, borderColor: Colors.border, overflow: 'hidden', ...Shadow.xs },
+  rappelRow:     { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.md, padding: Spacing.md },
+  rappelIconBox: { width: 38, height: 38, borderRadius: Radius.md, backgroundColor: Colors.surfaceAlt, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  rappelContent: { flex: 1 },
+  rappelLabel:   { fontFamily: FontFamily.semiBold, fontSize: FontSize.md, color: Colors.textDark },
+  rappelDesc:    { fontFamily: FontFamily.regular, fontSize: FontSize.sm, color: Colors.textLight, lineHeight: 18, marginTop: 2 },
+  rappelSep:     { height: 1, backgroundColor: Colors.border, marginHorizontal: Spacing.md },
 
-  savedBanner: { marginHorizontal: Spacing.lg, backgroundColor: '#E8F8EE', borderRadius: Radius.md, padding: Spacing.md, borderWidth: 1, borderColor: '#A9DFBF', alignItems: 'center' },
-  savedText:   { fontFamily: FontFamily.bold, fontSize: FontSize.md, color: Colors.success },
+  savedBanner: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, backgroundColor: Colors.successLight, borderRadius: Radius.md, padding: Spacing.md },
+  savedText:   { fontFamily: FontFamily.semiBold, fontSize: FontSize.sm, color: Colors.success },
+
+  saveBtn:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing.sm, backgroundColor: Colors.gold, borderRadius: Radius.md, paddingVertical: Spacing.lg, ...Shadow.sm },
+  saveBtnText: { fontFamily: FontFamily.bold, fontSize: FontSize.md, color: Colors.primaryDark },
 });

@@ -123,7 +123,7 @@ export const ResultatScreen = () => {
           </TouchableOpacity>
         </View>
 
-        <View style={{ height: Spacing.huge }} />
+        <View style={{ height: 98 }} />
       </ScrollView>
     </SafeAreaView>
   );

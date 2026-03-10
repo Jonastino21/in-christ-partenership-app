@@ -1,219 +1,284 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View, Text, StyleSheet, ScrollView,
   TouchableOpacity, StatusBar,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
-import { Colors, FontFamily, FontSize, Spacing, Radius, Shadow } from '../../constants';
+import { MaterialIcons } from '@expo/vector-icons';
+import { Colors, FontFamily, FontSize, Spacing, TAB_BAR_OFFSET, Radius, Shadow } from '../../constants';
 import { MOCK_DONS } from '../../mock';
 import { useAuthStore } from '../../store/authStore';
 import { formatMontant, formatDate } from '../../utils/format';
 import type { Don } from '../../types';
 
-const STATUT_CONFIG = {
-  recu:       { emoji: '✅', color: Colors.success, bg: '#E8F8EE', label: 'Reçu' },
-  en_attente: { emoji: '⏳', color: Colors.warning, bg: '#FDF3E3', label: 'En attente' },
-  rejete:     { emoji: '❌', color: Colors.error,   bg: '#FDEDEC', label: 'Rejeté' },
+const STATUT_CFG: Record<string, {
+  icon: keyof typeof MaterialIcons.glyphMap;
+  color: string; bg: string; label: string;
+}> = {
+  recu:       { icon: 'check-circle', color: Colors.success, bg: Colors.successLight, label: 'Reçu' },
+  en_attente: { icon: 'schedule',     color: Colors.warning, bg: Colors.warningLight, label: 'En attente' },
+  rejete:     { icon: 'cancel',       color: Colors.error,   bg: Colors.errorLight,   label: 'Rejeté' },
 };
 
-const MODE_LABELS: Record<string, string> = {
-  mobile_money:  '📱 Mobile Money',
-  banque:        '🏦 Virement bancaire',
-  western_union: '💸 Western Union',
-  autre:         '💰 Autre',
-};
+const MODES_PAIEMENT = [
+  {
+    key: 'mobile_money',
+    icon: 'smartphone' as keyof typeof MaterialIcons.glyphMap,
+    label: 'Mobile Money',
+    comptes: [
+      { reseau: 'MVola',        numero: '034 00 000 00', nom: 'Family in Christ' },
+      { reseau: 'Orange Money', numero: '032 00 000 00', nom: 'Family in Christ' },
+      { reseau: 'Airtel Money', numero: '033 00 000 00', nom: 'Family in Christ' },
+    ],
+  },
+  {
+    key: 'banque',
+    icon: 'account-balance' as keyof typeof MaterialIcons.glyphMap,
+    label: 'Virement bancaire',
+    comptes: [
+      { reseau: 'BOA',  numero: '00001-00000-00000000000-00', nom: 'Family in Christ Association' },
+      { reseau: 'BFV',  numero: '00002-00000-00000000000-00', nom: 'Family in Christ Association' },
+    ],
+  },
+  {
+    key: 'western_union',
+    icon: 'send' as keyof typeof MaterialIcons.glyphMap,
+    label: 'Western Union',
+    comptes: [
+      { reseau: 'Bénéficiaire', numero: 'Jean RASOA',         nom: 'Antananarivo, Madagascar' },
+      { reseau: 'Contact',      numero: '+261 34 00 000 00',  nom: 'Pour confirmation après envoi' },
+    ],
+  },
+];
 
-// ── Don Card ──────────────────────────────────────────────
-const DonCard = ({ don }: { don: Don }) => {
-  const cfg = STATUT_CONFIG[don.statut];
+// ── Accordéon mode de paiement ────────────────────────────
+const ModeAccordeon = ({ mode, isLast, isOpen, onToggle }: {
+  mode: typeof MODES_PAIEMENT[0]; isLast: boolean;
+  isOpen: boolean; onToggle: () => void;
+}) => {
   return (
-    <View style={dc.card}>
-      <View style={dc.top}>
-        <View style={dc.montantRow}>
-          <Text style={dc.montant}>{formatMontant(don.montant)}</Text>
-          <View style={[dc.badge, { backgroundColor: cfg.bg }]}>
-            <Text style={dc.badgeEmoji}>{cfg.emoji}</Text>
-            <Text style={[dc.badgeText, { color: cfg.color }]}>{cfg.label}</Text>
-          </View>
+    <>
+      <TouchableOpacity style={ma.header} onPress={onToggle} activeOpacity={0.8}>
+        <View style={ma.iconBox}>
+          <MaterialIcons name={mode.icon} size={18} color={Colors.primary} />
         </View>
-        <Text style={dc.mode}>{MODE_LABELS[don.mode] ?? don.mode}</Text>
-      </View>
-      <View style={dc.divider} />
-      <View style={dc.bottom}>
-        <Text style={dc.date}>{formatDate(don.date)}</Text>
-        {don.reference && (
-          <Text style={dc.ref}>Réf : {don.reference}</Text>
-        )}
-      </View>
-    </View>
+        <Text style={ma.label}>{mode.label}</Text>
+        <MaterialIcons name={isOpen ? 'expand-less' : 'expand-more'} size={22} color={Colors.textLight} />
+      </TouchableOpacity>
+      {isOpen && (
+        <View style={ma.body}>
+          {mode.comptes.map((c, i) => (
+            <View key={i} style={[ma.compteRow, i < mode.comptes.length - 1 && ma.compteRowBorder]}>
+              <View style={ma.compteDot} />
+              <View style={ma.compteContent}>
+                <Text style={ma.compteReseau}>{c.reseau}</Text>
+                <Text style={ma.compteNumero} selectable>{c.numero}</Text>
+                <Text style={ma.compteNom}>{c.nom}</Text>
+              </View>
+            </View>
+          ))}
+        </View>
+      )}
+      {!isLast && <View style={ma.sep} />}
+    </>
   );
 };
 
-// ── Résumé stats ──────────────────────────────────────────
-const StatsRow = ({ dons }: { dons: Don[] }) => {
-  const totalRecu     = dons.filter(d => d.statut === 'recu').reduce((s, d) => s + d.montant, 0);
-  const nbRecu        = dons.filter(d => d.statut === 'recu').length;
-  const nbEnAttente   = dons.filter(d => d.statut === 'en_attente').length;
-
+// ── Don row ───────────────────────────────────────────────
+const DonRow = ({ don, isLast }: { don: Don; isLast: boolean }) => {
+  const cfg = STATUT_CFG[don.statut] ?? STATUT_CFG.en_attente;
+  const modeLabel: Record<string, string> = {
+    mobile_money: 'Mobile Money', banque: 'Banque',
+    western_union: 'Western Union', autre: 'Autre',
+  };
   return (
-    <View style={sr.row}>
-      <View style={[sr.card, { borderLeftColor: Colors.success }]}>
-        <Text style={sr.val}>{formatMontant(totalRecu)}</Text>
-        <Text style={sr.label}>Total reçu</Text>
+    <>
+      <View style={dr.row}>
+        <View style={[dr.iconBox, { backgroundColor: cfg.bg }]}>
+          <MaterialIcons name={cfg.icon} size={18} color={cfg.color} />
+        </View>
+        <View style={dr.content}>
+          <View style={dr.topRow}>
+            <Text style={dr.montant}>{formatMontant(don.montant)}</Text>
+            <View style={[dr.badge, { backgroundColor: cfg.bg }]}>
+              <Text style={[dr.badgeText, { color: cfg.color }]}>{cfg.label}</Text>
+            </View>
+          </View>
+          <Text style={dr.meta}>{modeLabel[don.mode] ?? don.mode} · {formatDate(don.date)}</Text>
+          {don.reference && <Text style={dr.ref}>{don.reference}</Text>}
+        </View>
       </View>
-      <View style={[sr.card, { borderLeftColor: Colors.primary }]}>
-        <Text style={sr.val}>{nbRecu}</Text>
-        <Text style={sr.label}>Confirmés</Text>
-      </View>
-      <View style={[sr.card, { borderLeftColor: Colors.warning }]}>
-        <Text style={sr.val}>{nbEnAttente}</Text>
-        <Text style={sr.label}>En attente</Text>
-      </View>
-    </View>
+      {!isLast && <View style={dr.sep} />}
+    </>
   );
 };
 
 // ── Écran principal ───────────────────────────────────────
 export const DonsScreen = () => {
-  const navigation = useNavigation<any>();
+  const navigation  = useNavigation<any>();
   const { isLogged } = useAuthStore();
+  const [openMode, setOpenMode] = useState<string | null>(null);
 
-  if (!isLogged) {
-    return (
-      <SafeAreaView style={s.safe}>
-        <View style={s.notLoggedContainer}>
-          <Text style={s.notLoggedEmoji}>💝</Text>
-          <Text style={s.notLoggedTitle}>Partenariat Financier</Text>
-          <Text style={s.notLoggedSub}>
-            Connectez-vous pour accéder à vos dons et soutenir la mission de Family in Christ.
-          </Text>
-          <TouchableOpacity style={s.loginBtn} onPress={() => navigation.navigate('Auth')} activeOpacity={0.85}>
-            <Text style={s.loginBtnText}>Se connecter</Text>
-          </TouchableOpacity>
-        </View>
-      </SafeAreaView>
-    );
-  }
+  const totalRecu = MOCK_DONS.filter(d => d.statut === 'recu').reduce((s, d) => s + d.montant, 0);
+  const nbRecu    = MOCK_DONS.filter(d => d.statut === 'recu').length;
+  const nbAttente = MOCK_DONS.filter(d => d.statut === 'en_attente').length;
 
   return (
     <SafeAreaView style={s.safe} edges={['top']}>
-      <StatusBar barStyle="light-content" backgroundColor={Colors.primaryDark} />
+      <StatusBar barStyle="dark-content" backgroundColor={Colors.bg} />
+
+      <View style={s.headerBar}>
+        <Text style={s.headerTitle}>Dons</Text>
+        {isLogged && (
+          <TouchableOpacity style={s.configBtn} onPress={() => navigation.navigate('ConfigDon')} activeOpacity={0.8}>
+            <MaterialIcons name="tune" size={20} color={Colors.primary} />
+          </TouchableOpacity>
+        )}
+      </View>
+
       <ScrollView style={s.scroll} showsVerticalScrollIndicator={false}>
+        <View style={s.content}>
 
-        {/* Header */}
-        <View style={s.header}>
-          <View style={s.circle1} /><View style={s.circle2} />
-          <Text style={s.headerTitre}>💝 Mes Dons</Text>
-          <Text style={s.headerSub}>Partenariat financier Family in Christ</Text>
-        </View>
+          {/* Bannière connecté */}
+          {isLogged ? (
+            <>
+              <View style={s.totalCard}>
+                <View>
+                  <Text style={s.totalLabel}>Total reçu</Text>
+                  <Text style={s.totalVal}>{formatMontant(totalRecu)}</Text>
+                </View>
+                <TouchableOpacity style={s.nouveauBtn} onPress={() => navigation.navigate('Soumission')} activeOpacity={0.85}>
+                  <MaterialIcons name="add" size={18} color={Colors.primaryDark} />
+                  <Text style={s.nouveauBtnText}>Nouveau don</Text>
+                </TouchableOpacity>
+              </View>
 
-        {/* Stats */}
-        <View style={s.section}>
-          <StatsRow dons={MOCK_DONS} />
-        </View>
+              <View style={s.statsRow}>
+                <View style={s.statCard}>
+                  <Text style={s.statVal}>{nbRecu}</Text>
+                  <Text style={s.statLabel}>Confirmés</Text>
+                </View>
+                <View style={s.statCard}>
+                  <Text style={[s.statVal, nbAttente > 0 && { color: Colors.warning }]}>{nbAttente}</Text>
+                  <Text style={s.statLabel}>En attente</Text>
+                </View>
+                <View style={s.statCard}>
+                  <Text style={s.statVal}>{MOCK_DONS.length}</Text>
+                  <Text style={s.statLabel}>Total</Text>
+                </View>
+              </View>
 
-        {/* Boutons actions */}
-        <View style={s.actionsRow}>
-          <TouchableOpacity
-            style={s.btnPrimary}
-            onPress={() => navigation.navigate('Soumission')}
-            activeOpacity={0.85}
-          >
-            <Text style={s.btnPrimaryText}>➕  Soumettre un don</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={s.btnOutline}
-            onPress={() => navigation.navigate('ConfigDon')}
-            activeOpacity={0.85}
-          >
-            <Text style={s.btnOutlineText}>⚙️  Configurer</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Historique */}
-        <View style={s.section}>
-          <Text style={s.sectionTitle}>📋 Historique</Text>
-          {MOCK_DONS.length === 0 ? (
-            <View style={s.emptyState}>
-              <Text style={s.emptyEmoji}>📭</Text>
-              <Text style={s.emptyText}>Aucun don enregistré</Text>
-            </View>
+              {/* Historique */}
+              <View style={s.section}>
+                <Text style={s.sectionTitle}>Historique</Text>
+                <View style={s.listCard}>
+                  {MOCK_DONS.map((don, i, arr) => (
+                    <DonRow key={don.id} don={don} isLast={i === arr.length - 1} />
+                  ))}
+                </View>
+              </View>
+            </>
           ) : (
-            MOCK_DONS.map(don => <DonCard key={don.id} don={don} />)
+            /* Vue visiteur */
+            <View style={s.guestCard}>
+              <MaterialIcons name="volunteer-activism" size={36} color={Colors.gold} />
+              <Text style={s.guestTitle}>Partenariat Financier</Text>
+              <Text style={s.guestSub}>
+                Connectez-vous pour soumettre un don et soutenir la mission de Family in Christ Madagascar.
+              </Text>
+              <TouchableOpacity style={s.guestBtn} onPress={() => navigation.navigate('Auth')} activeOpacity={0.85}>
+                <Text style={s.guestBtnText}>Se connecter</Text>
+                <MaterialIcons name="arrow-forward" size={16} color={Colors.primaryDark} />
+              </TouchableOpacity>
+            </View>
           )}
-        </View>
 
-        {/* Info mode paiement */}
-        <View style={s.section}>
-          <View style={s.infoCard}>
-            <Text style={s.infoTitle}>💡 Modes de paiement acceptés</Text>
-            {Object.entries(MODE_LABELS).map(([key, label]) => (
-              <Text key={key} style={s.infoItem}>{label}</Text>
-            ))}
+          {/* Coordonnées de paiement — accordéon — visible pour tous */}
+          <View style={s.section}>
+            <Text style={s.sectionTitle}>Coordonnées de paiement</Text>
+            <Text style={s.sectionSub}>
+              Après avoir effectué votre virement, soumettez votre don avec la référence de transaction.
+            </Text>
+            <View style={s.accordCard}>
+              {MODES_PAIEMENT.map((mode, i, arr) => (
+                <ModeAccordeon
+                  key={mode.key}
+                  mode={mode}
+                  isLast={i === arr.length - 1}
+                  isOpen={openMode === mode.key}
+                  onToggle={() => setOpenMode(openMode === mode.key ? null : mode.key)}
+                />
+              ))}
+            </View>
           </View>
-        </View>
 
-        <View style={{ height: Spacing.huge }} />
+        </View>
+        <View style={{ height: TAB_BAR_OFFSET }} />
       </ScrollView>
     </SafeAreaView>
   );
 };
 
 // ── Styles ────────────────────────────────────────────────
-const dc = StyleSheet.create({
-  card:       { backgroundColor: Colors.surface, borderRadius: Radius.xl, borderWidth: 1, borderColor: Colors.border, marginBottom: Spacing.sm, overflow: 'hidden', ...Shadow.sm },
-  top:        { padding: Spacing.md, gap: Spacing.xs },
-  montantRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  montant:    { fontFamily: FontFamily.extraBold, fontSize: FontSize.xl, color: Colors.textDark },
-  badge:      { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: Radius.round, paddingVertical: 4, paddingHorizontal: Spacing.sm },
-  badgeEmoji: { fontSize: 12 },
-  badgeText:  { fontFamily: FontFamily.semiBold, fontSize: FontSize.xs },
-  mode:       { fontFamily: FontFamily.regular, fontSize: FontSize.sm, color: Colors.textLight },
-  divider:    { height: 1, backgroundColor: Colors.border },
-  bottom:     { flexDirection: 'row', justifyContent: 'space-between', padding: Spacing.md },
-  date:       { fontFamily: FontFamily.regular, fontSize: FontSize.xs, color: Colors.textLight },
-  ref:        { fontFamily: FontFamily.semiBold, fontSize: FontSize.xs, color: Colors.primary },
+const ma = StyleSheet.create({
+  header:       { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, padding: Spacing.md },
+  iconBox:      { width: 36, height: 36, borderRadius: Radius.md, backgroundColor: Colors.surfaceAlt, alignItems: 'center', justifyContent: 'center' },
+  label:        { flex: 1, fontFamily: FontFamily.semiBold, fontSize: FontSize.md, color: Colors.textDark },
+  body:         { backgroundColor: Colors.surfaceAlt, paddingHorizontal: Spacing.lg, paddingVertical: Spacing.sm, gap: Spacing.sm },
+  compteRow:    { paddingVertical: Spacing.sm, flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.sm },
+  compteRowBorder: { borderBottomWidth: 1, borderBottomColor: Colors.border },
+  compteDot:    { width: 6, height: 6, borderRadius: 3, backgroundColor: Colors.gold, marginTop: 7, flexShrink: 0 },
+  compteContent:{ flex: 1 },
+  compteReseau: { fontFamily: FontFamily.semiBold, fontSize: FontSize.xs, color: Colors.textLight, textTransform: 'uppercase', letterSpacing: 0.5 },
+  compteNumero: { fontFamily: FontFamily.extraBold, fontSize: FontSize.lg, color: Colors.textDark, letterSpacing: 0.5 },
+  compteNom:    { fontFamily: FontFamily.regular, fontSize: FontSize.xs, color: Colors.textLight },
+  sep:          { height: 1, backgroundColor: Colors.border },
 });
 
-const sr = StyleSheet.create({
-  row:   { flexDirection: 'row', gap: Spacing.sm },
-  card:  { flex: 1, backgroundColor: Colors.surface, borderRadius: Radius.lg, borderLeftWidth: 4, padding: Spacing.md, gap: 2, ...Shadow.sm },
-  val:   { fontFamily: FontFamily.extraBold, fontSize: FontSize.md, color: Colors.textDark },
-  label: { fontFamily: FontFamily.regular, fontSize: FontSize.xs, color: Colors.textLight },
+const dr = StyleSheet.create({
+  row:      { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, padding: Spacing.md },
+  iconBox:  { width: 40, height: 40, borderRadius: Radius.lg, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  content:  { flex: 1, gap: 3 },
+  topRow:   { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  montant:  { fontFamily: FontFamily.bold, fontSize: FontSize.lg, color: Colors.textDark },
+  badge:    { borderRadius: Radius.round, paddingVertical: 3, paddingHorizontal: Spacing.sm },
+  badgeText:{ fontFamily: FontFamily.semiBold, fontSize: 11 },
+  meta:     { fontFamily: FontFamily.regular, fontSize: FontSize.xs, color: Colors.textLight },
+  ref:      { fontFamily: FontFamily.semiBold, fontSize: FontSize.xs, color: Colors.primary },
+  sep:      { height: 1, backgroundColor: Colors.border, marginHorizontal: Spacing.md },
 });
 
 const s = StyleSheet.create({
   safe:   { flex: 1, backgroundColor: Colors.bg },
   scroll: { flex: 1 },
 
-  notLoggedContainer: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: Spacing.xl, gap: Spacing.md },
-  notLoggedEmoji:  { fontSize: 64 },
-  notLoggedTitle:  { fontFamily: FontFamily.extraBold, fontSize: FontSize.xxl, color: Colors.textDark },
-  notLoggedSub:    { fontFamily: FontFamily.regular, fontSize: FontSize.md, color: Colors.textLight, textAlign: 'center', lineHeight: 22 },
-  loginBtn:        { backgroundColor: Colors.primary, borderRadius: Radius.md, paddingVertical: Spacing.md, paddingHorizontal: Spacing.xxxl, marginTop: Spacing.lg },
-  loginBtnText:    { fontFamily: FontFamily.bold, fontSize: FontSize.md, color: Colors.white },
+  headerBar:   { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: Spacing.lg, paddingVertical: Spacing.md },
+  headerTitle: { fontFamily: FontFamily.extraBold, fontSize: FontSize.xxl, color: Colors.textDark },
+  configBtn:   { width: 38, height: 38, borderRadius: Radius.md, backgroundColor: Colors.surface, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: Colors.border },
 
-  header: { backgroundColor: Colors.primary, paddingHorizontal: Spacing.lg, paddingTop: Spacing.xl, paddingBottom: Spacing.xxxl, overflow: 'hidden', gap: Spacing.xs },
-  circle1:{ position: 'absolute', width: 220, height: 220, borderRadius: 110, borderWidth: 1, borderColor: 'rgba(212,175,55,0.12)', top: -70, right: -70 },
-  circle2:{ position: 'absolute', width: 120, height: 120, borderRadius: 60, backgroundColor: 'rgba(212,175,55,0.06)', bottom: -30, left: -20 },
-  headerTitre: { fontFamily: FontFamily.extraBold, fontSize: FontSize.xxl, color: Colors.white },
-  headerSub:   { fontFamily: FontFamily.regular, fontSize: FontSize.sm, color: 'rgba(255,255,255,0.6)' },
+  content: { padding: Spacing.lg, gap: Spacing.lg },
 
-  section:      { paddingHorizontal: Spacing.lg, paddingTop: Spacing.xl },
-  sectionTitle: { fontFamily: FontFamily.bold, fontSize: FontSize.lg, color: Colors.textDark, marginBottom: Spacing.md },
+  totalCard:      { backgroundColor: Colors.primary, borderRadius: Radius.xxl, padding: Spacing.xl, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', ...Shadow.md },
+  totalLabel:     { fontFamily: FontFamily.regular, fontSize: FontSize.sm, color: 'rgba(255,255,255,0.65)' },
+  totalVal:       { fontFamily: FontFamily.extraBold, fontSize: 28, color: Colors.white },
+  nouveauBtn:     { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs, backgroundColor: Colors.gold, borderRadius: Radius.md, paddingVertical: Spacing.sm, paddingHorizontal: Spacing.md },
+  nouveauBtnText: { fontFamily: FontFamily.bold, fontSize: FontSize.sm, color: Colors.primaryDark },
 
-  actionsRow:    { flexDirection: 'row', gap: Spacing.md, paddingHorizontal: Spacing.lg, paddingTop: Spacing.xl },
-  btnPrimary:    { flex: 2, backgroundColor: Colors.primary, borderRadius: Radius.md, paddingVertical: Spacing.md, alignItems: 'center', ...Shadow.sm },
-  btnPrimaryText:{ fontFamily: FontFamily.bold, fontSize: FontSize.md, color: Colors.white },
-  btnOutline:    { flex: 1, borderWidth: 2, borderColor: Colors.primary, borderRadius: Radius.md, paddingVertical: Spacing.md, alignItems: 'center' },
-  btnOutlineText:{ fontFamily: FontFamily.bold, fontSize: FontSize.md, color: Colors.primary },
+  statsRow: { flexDirection: 'row', gap: Spacing.sm },
+  statCard: { flex: 1, backgroundColor: Colors.surface, borderRadius: Radius.xl, padding: Spacing.md, alignItems: 'center', gap: 3, borderWidth: 1, borderColor: Colors.border, ...Shadow.xs },
+  statVal:  { fontFamily: FontFamily.extraBold, fontSize: FontSize.xl, color: Colors.textDark },
+  statLabel:{ fontFamily: FontFamily.regular, fontSize: FontSize.xs, color: Colors.textLight },
 
-  emptyState: { alignItems: 'center', padding: Spacing.xxl, gap: Spacing.md },
-  emptyEmoji: { fontSize: 48 },
-  emptyText:  { fontFamily: FontFamily.regular, fontSize: FontSize.md, color: Colors.textLight },
+  section:     { gap: Spacing.sm },
+  sectionTitle:{ fontFamily: FontFamily.bold, fontSize: FontSize.lg, color: Colors.textDark },
+  sectionSub:  { fontFamily: FontFamily.regular, fontSize: FontSize.sm, color: Colors.textLight, lineHeight: 20 },
+  listCard:    { backgroundColor: Colors.surface, borderRadius: Radius.xl, borderWidth: 1, borderColor: Colors.border, overflow: 'hidden', ...Shadow.sm },
+  accordCard:  { backgroundColor: Colors.surface, borderRadius: Radius.xl, borderWidth: 1, borderColor: Colors.border, overflow: 'hidden', ...Shadow.xs },
 
-  infoCard:  { backgroundColor: Colors.primary + '10', borderRadius: Radius.lg, borderWidth: 1, borderColor: Colors.primary + '25', padding: Spacing.md, gap: Spacing.xs },
-  infoTitle: { fontFamily: FontFamily.semiBold, fontSize: FontSize.md, color: Colors.primary, marginBottom: Spacing.xs },
-  infoItem:  { fontFamily: FontFamily.regular, fontSize: FontSize.sm, color: Colors.textMedium },
+  guestCard:   { backgroundColor: Colors.primary, borderRadius: Radius.xxl, padding: Spacing.xl, gap: Spacing.md, alignItems: 'center', ...Shadow.md },
+  guestTitle:  { fontFamily: FontFamily.extraBold, fontSize: FontSize.xxl, color: Colors.white, textAlign: 'center' },
+  guestSub:    { fontFamily: FontFamily.regular, fontSize: FontSize.md, color: 'rgba(255,255,255,0.7)', lineHeight: 22, textAlign: 'center' },
+  guestBtn:    { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, backgroundColor: Colors.gold, borderRadius: Radius.md, paddingVertical: Spacing.md, paddingHorizontal: Spacing.lg, marginTop: Spacing.xs },
+  guestBtnText:{ fontFamily: FontFamily.bold, fontSize: FontSize.md, color: Colors.primaryDark },
 });

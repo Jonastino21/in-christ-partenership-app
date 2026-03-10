@@ -1,181 +1,206 @@
 import React, { useState } from 'react';
 import {
   View, Text, StyleSheet, ScrollView,
-  TouchableOpacity, StatusBar,
+  TouchableOpacity, StatusBar, Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
+import { MaterialIcons } from '@expo/vector-icons';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Colors, FontFamily, FontSize, Spacing, Radius, Shadow } from '../../constants';
 import { MOCK_ACTUALITES } from '../../mock';
 import { NotifBell, NotifPanel } from '../../components/ui';
 import { useNotifStore } from '../../store/notifStore';
+import { formatDateCourte } from '../../utils/format';
 import type { RootStackParamList } from '../../types';
 
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
 
-// ── Header ────────────────────────────────────────────────
-const Header = ({ onLoginPress, onRegisterPress }: {
-  onLoginPress: () => void;
-  onRegisterPress: () => void;
-}) => {
-  const [showNotifs, setShowNotifs] = useState(false);
-  const { nonLues } = useNotifStore();
-  return (
-  <View style={h.container}>
-    <View style={h.circle1} />
-    <View style={h.circle2} />
-    <View style={h.topRow}>
-      <View style={h.logoRow}>
-        <View style={h.logoBadge}>
-          <Text style={h.logoText}>ICP</Text>
-        </View>
-        <View>
-          <Text style={h.appName}>In Christ Partnership</Text>
-          <Text style={h.tagline}>Family in Christ · Madagascar</Text>
-        </View>
-      </View>
-      <View style={h.actions}>
-        <NotifBell count={nonLues} onPress={() => setShowNotifs(true)} />
-      </View>
-    </View>
-    <View style={h.hero}>
-      <Text style={h.heroTitle}>Bienvenue dans{'\n'}notre communauté 🙏</Text>
-      <Text style={h.heroSub}>
-        Rejoignez la famille Family in Christ — formation biblique,
-        partenariat et communauté de foi.
-      </Text>
-    </View>
-
-  <NotifPanel visible={showNotifs} onClose={() => setShowNotifs(false)} />
-  </View>
-  );
-};
-
-// ── ActuCard ──────────────────────────────────────────────
+// ── Actualité Card ────────────────────────────────────────
 const ActuCard = ({ item }: { item: typeof MOCK_ACTUALITES[0] }) => (
-  <View style={[ac.card, { backgroundColor: item.color }]}>
-    <View style={ac.iconBox}>
-      <Text style={ac.icon}>{item.emoji}</Text>
-    </View>
-    <View style={ac.content}>
+  <TouchableOpacity style={ac.card} activeOpacity={0.9}>
+    <Image source={{ uri: item.image }} style={ac.image} resizeMode="cover" />
+    <View style={ac.body}>
+      <Text style={ac.date}>{formatDateCourte(item.date).toUpperCase()}</Text>
       <Text style={ac.titre} numberOfLines={2}>{item.titre}</Text>
       <Text style={ac.contenu} numberOfLines={2}>{item.contenu}</Text>
-      <Text style={[ac.date, { color: item.dateColor }]}>
-        {new Date(item.date).toLocaleDateString('fr-FR', {
-          day: 'numeric', month: 'long', year: 'numeric',
-        })}
-      </Text>
+      <View style={ac.footer}>
+        <Text style={ac.lire}>Lire la suite</Text>
+        <MaterialIcons name="arrow-forward" size={14} color={Colors.primary} />
+      </View>
     </View>
-  </View>
+  </TouchableOpacity>
 );
 
-// ── Bannière inscription ──────────────────────────────────
-const BannerInscription = ({ onPress }: { onPress: () => void }) => (
-  <View style={bi.container}>
-    <View style={bi.circle1} />
-    <View style={bi.circle2} />
-    <Text style={bi.emoji}>🎯</Text>
-    <Text style={bi.title}>Rejoignez la famille !</Text>
-    <Text style={bi.text}>
-      Créez un compte pour accéder à la formation YMS, au partenariat
-      financier et à la communauté Family in Christ.
-    </Text>
-    <TouchableOpacity style={bi.btn} onPress={onPress} activeOpacity={0.85}>
-      <Text style={bi.btnText}>Créer mon compte gratuitement  →</Text>
-    </TouchableOpacity>
+// ── Ligne fonctionnalité ──────────────────────────────────
+const FeatureRow = ({ icon, titre, desc }: {
+  icon: keyof typeof MaterialIcons.glyphMap;
+  titre: string;
+  desc: string;
+}) => (
+  <View style={fr.row}>
+    <View style={fr.iconBox}>
+      <MaterialIcons name={icon} size={22} color={Colors.primary} />
+    </View>
+    <View style={fr.content}>
+      <Text style={fr.titre}>{titre}</Text>
+      <Text style={fr.desc}>{desc}</Text>
+    </View>
   </View>
 );
 
 // ── Écran principal ───────────────────────────────────────
 export const HomeVisitorScreen = () => {
   const navigation = useNavigation<NavProp>();
+  const [showNotifs, setShowNotifs] = useState(false);
+  const { nonLues } = useNotifStore();
   const goToAuth = () => navigation.navigate('Auth');
 
   return (
     <SafeAreaView style={s.safe} edges={['top']}>
-      <StatusBar barStyle="light-content" backgroundColor={Colors.primaryDark} />
-      <ScrollView
-        style={s.scroll}
-        contentContainerStyle={s.content}
-        showsVerticalScrollIndicator={false}
-      >
-        <Header onLoginPress={goToAuth} onRegisterPress={goToAuth} />
+      <StatusBar barStyle="dark-content" backgroundColor={Colors.bg} />
+
+      {/* Header */}
+      <View style={s.header}>
+        <View style={s.logoRow}>
+          <View style={s.logoBadge}>
+            <Text style={s.logoText}>ICP</Text>
+          </View>
+          <View>
+            <Text style={s.appName}>Family in Christ</Text>
+            <Text style={s.tagline}>Madagascar</Text>
+          </View>
+        </View>
+        <View style={s.headerRight}>
+          <NotifBell count={nonLues} onPress={() => setShowNotifs(true)} light={false} />
+        </View>
+      </View>
+
+      <ScrollView style={s.scroll} showsVerticalScrollIndicator={false}>
+
+        {/* Hero avec background */}
+        <View style={s.hero}>
+          <Text style={s.heroEyebrow}>BIENVENUE</Text>
+          <Text style={s.heroTitle}>Grandissez{'\n'}dans la foi</Text>
+          <Text style={s.heroSub}>
+            Formation biblique, communauté et partenariat avec Family in Christ Madagascar.
+          </Text>
+          <TouchableOpacity style={s.heroCta} onPress={goToAuth} activeOpacity={0.85}>
+            <Text style={s.heroCtaText}>Rejoindre la communauté</Text>
+            <MaterialIcons name="arrow-forward" size={18} color={Colors.white} />
+          </TouchableOpacity>
+          <TouchableOpacity style={s.heroCtaGhost} onPress={goToAuth} activeOpacity={0.85}>
+            <Text style={s.heroCtaGhostText}>J'ai déjà un compte</Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* Ce que nous offrons — liste simple */}
+        <View style={s.block}>
+          <Text style={s.blockEyebrow}>NOS SERVICES</Text>
+          <Text style={s.blockTitle}>Tout ce dont vous avez besoin</Text>
+          <View style={s.featureList}>
+            <FeatureRow icon="school"          titre="Formation YMS"        desc="18 modules de croissance spirituelle" />
+            <View style={s.sep} />
+            <FeatureRow icon="volunteer-activism" titre="Partenariat financier" desc="Soutenez la mission Family in Christ" />
+            <View style={s.sep} />
+            <FeatureRow icon="people"          titre="Communauté"           desc="Forum, prières et témoignages" />
+            <View style={s.sep} />
+            <FeatureRow icon="menu-book"       titre="Bibliothèque"         desc="Ressources et documents spirituels" />
+            <View style={s.sep} />
+            <FeatureRow icon="quiz"            titre="Quiz bibliques"       desc="Testez vos connaissances" />
+          </View>
+        </View>
 
         {/* Actualités */}
-        <View style={s.section}>
-          <Text style={s.sectionTitle}>📰 Actualités récentes</Text>
+        <View style={s.block}>
+          <Text style={s.blockEyebrow}>ACTUALITÉS</Text>
+          <Text style={s.blockTitle}>Dernières nouvelles</Text>
           {MOCK_ACTUALITES.map(item => (
             <ActuCard key={item.id} item={item} />
           ))}
         </View>
 
-        {/* Bannière */}
-        <View style={s.section}>
-          <BannerInscription onPress={goToAuth} />
+        {/* CTA */}
+        <View style={[s.block, { paddingBottom: Spacing.xxl }]}>
+          <View style={s.ctaCard}>
+            <MaterialIcons name="church" size={32} color={Colors.gold} style={{ marginBottom: Spacing.sm }} />
+            <Text style={s.ctaTitle}>Prêt à nous rejoindre ?</Text>
+            <Text style={s.ctaSub}>Créez votre compte et accédez à toute la formation YMS gratuitement.</Text>
+            <TouchableOpacity style={s.ctaBtn} onPress={goToAuth} activeOpacity={0.85}>
+              <Text style={s.ctaBtnText}>Créer un compte gratuit</Text>
+            </TouchableOpacity>
+          </View>
         </View>
 
-        <View style={{ height: Spacing.huge }} />
+        <View style={{ height: 98 }} />
       </ScrollView>
+
+      <NotifPanel visible={showNotifs} onClose={() => setShowNotifs(false)} />
     </SafeAreaView>
   );
 };
 
-// ── Styles ────────────────────────────────────────────────
-const h = StyleSheet.create({
-  container: {
-    backgroundColor: Colors.primary,
-    paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.lg,
-    paddingBottom: Spacing.xxl,
-    overflow: 'hidden',
-  },
-  circle1: { position: 'absolute', width: 260, height: 260, borderRadius: 130, borderWidth: 1, borderColor: 'rgba(212,175,55,0.12)', top: -80, right: -80 },
-  circle2: { position: 'absolute', width: 140, height: 140, borderRadius: 70, backgroundColor: 'rgba(212,175,55,0.06)', bottom: -40, left: -30 },
-  topRow:  { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: Spacing.xl },
-  logoRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
-  logoBadge: { width: 42, height: 42, borderRadius: 21, backgroundColor: 'rgba(212,175,55,0.18)', borderWidth: 2, borderColor: Colors.gold, alignItems: 'center', justifyContent: 'center' },
-  logoText:     { fontFamily: FontFamily.extraBold, fontSize: FontSize.sm, color: Colors.gold },
-  appName:      { fontFamily: FontFamily.bold, fontSize: FontSize.md, color: Colors.white },
-  tagline:      { fontFamily: FontFamily.regular, fontSize: FontSize.xs, color: 'rgba(255,255,255,0.55)' },
-  actions:   { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs },
-  loginBtn:     { backgroundColor: 'rgba(255,255,255,0.12)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)', borderRadius: Radius.round, paddingVertical: Spacing.xs + 2, paddingHorizontal: Spacing.md },
-  loginBtnText: { fontFamily: FontFamily.semiBold, fontSize: FontSize.sm, color: Colors.white },
-  hero:      { marginBottom: Spacing.xl, gap: Spacing.sm },
-  heroTitle: { fontFamily: FontFamily.extraBold, fontSize: FontSize.xxl, color: Colors.white, lineHeight: 32 },
-  heroSub:   { fontFamily: FontFamily.regular, fontSize: FontSize.sm, color: 'rgba(255,255,255,0.65)', lineHeight: 20 },
-  ctaRow:    { flexDirection: 'row', gap: Spacing.md },
-  ctaPrimary: { flex: 1, backgroundColor: 'rgba(255,255,255,0.15)', borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.3)', borderRadius: Radius.md, paddingVertical: Spacing.sm + 2, alignItems: 'center' },
-  ctaPrimaryText: { fontFamily: FontFamily.bold, fontSize: FontSize.sm, color: Colors.white },
-  ctaGold:    { flex: 1, backgroundColor: Colors.gold, borderRadius: Radius.md, paddingVertical: Spacing.sm + 2, alignItems: 'center', shadowColor: Colors.gold, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.35, shadowRadius: 8, elevation: 4 },
-  ctaGoldText:{ fontFamily: FontFamily.bold, fontSize: FontSize.sm, color: Colors.primaryDark },
-});
-
 const ac = StyleSheet.create({
-  card:    { flexDirection: 'row', gap: Spacing.md, borderRadius: Radius.lg, padding: Spacing.md, marginBottom: Spacing.sm, borderWidth: 1, borderColor: Colors.border, ...Shadow.sm },
-  iconBox: { width: 44, height: 44, borderRadius: Radius.md, backgroundColor: 'rgba(255,255,255,0.6)', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
-  icon:    { fontSize: 22 },
-  content: { flex: 1, gap: Spacing.xxs },
-  titre:   { fontFamily: FontFamily.semiBold, fontSize: FontSize.md, color: Colors.textDark },
-  contenu: { fontFamily: FontFamily.regular, fontSize: FontSize.sm, color: Colors.textMedium, lineHeight: 18 },
-  date:    { fontFamily: FontFamily.semiBold, fontSize: FontSize.xs, marginTop: Spacing.xxs },
+  card:    { backgroundColor: Colors.surface, borderRadius: Radius.xl, marginBottom: Spacing.md, overflow: 'hidden', borderWidth: 1, borderColor: Colors.border, ...Shadow.sm },
+  image:   { width: '100%', height: 180, backgroundColor: Colors.surfaceAlt },
+  body:    { padding: Spacing.lg, gap: Spacing.xs },
+  date:    { fontFamily: FontFamily.semiBold, fontSize: 10, color: Colors.primary, letterSpacing: 0.8 },
+  titre:   { fontFamily: FontFamily.bold, fontSize: FontSize.lg, color: Colors.textDark, lineHeight: 24 },
+  contenu: { fontFamily: FontFamily.regular, fontSize: FontSize.sm, color: Colors.textLight, lineHeight: 20 },
+  footer:  { flexDirection: 'row', alignItems: 'center', gap: 4, paddingTop: Spacing.xs },
+  lire:    { fontFamily: FontFamily.semiBold, fontSize: FontSize.sm, color: Colors.primary },
 });
 
-const bi = StyleSheet.create({
-  container: { backgroundColor: Colors.gold, borderRadius: Radius.xl, padding: Spacing.xl, overflow: 'hidden', gap: Spacing.sm, shadowColor: Colors.gold, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.4, shadowRadius: 16, elevation: 8 },
-  circle1: { position: 'absolute', width: 160, height: 160, borderRadius: 80, backgroundColor: 'rgba(255,255,255,0.12)', top: -60, right: -40 },
-  circle2: { position: 'absolute', width: 80, height: 80, borderRadius: 40, backgroundColor: 'rgba(255,255,255,0.08)', bottom: -20, left: 20 },
-  emoji: { fontSize: 32 },
-  title: { fontFamily: FontFamily.extraBold, fontSize: FontSize.xl, color: Colors.primaryDark },
-  text:  { fontFamily: FontFamily.regular, fontSize: FontSize.sm, color: 'rgba(26,37,51,0.75)', lineHeight: 20 },
-  btn:   { backgroundColor: Colors.primary, borderRadius: Radius.md, paddingVertical: Spacing.md, alignItems: 'center', marginTop: Spacing.xs, shadowColor: Colors.primaryDark, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 4 },
-  btnText: { fontFamily: FontFamily.bold, fontSize: FontSize.md, color: Colors.white },
+const fr = StyleSheet.create({
+  row:     { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingVertical: Spacing.md },
+  iconBox: { width: 44, height: 44, borderRadius: Radius.md, backgroundColor: Colors.surfaceAlt, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  content: { flex: 1 },
+  titre:   { fontFamily: FontFamily.semiBold, fontSize: FontSize.md, color: Colors.textDark },
+  desc:    { fontFamily: FontFamily.regular, fontSize: FontSize.sm, color: Colors.textLight, marginTop: 1 },
 });
 
 const s = StyleSheet.create({
-  safe:         { flex: 1, backgroundColor: Colors.bg },
-  scroll:       { flex: 1 },
-  content:      { backgroundColor: Colors.bg },
-  section:      { paddingHorizontal: Spacing.lg, paddingTop: Spacing.xl },
-  sectionTitle: { fontFamily: FontFamily.bold, fontSize: FontSize.lg, color: Colors.textDark, marginBottom: Spacing.md },
+  safe:   { flex: 1, backgroundColor: Colors.bg },
+  scroll: { flex: 1 },
+
+  header:      { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: Spacing.lg, paddingVertical: Spacing.md, backgroundColor: Colors.bg },
+  logoRow:     { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
+  logoBadge:   { width: 38, height: 38, borderRadius: Radius.md, backgroundColor: Colors.primary, alignItems: 'center', justifyContent: 'center' },
+  logoText:    { fontFamily: FontFamily.extraBold, fontSize: FontSize.sm, color: Colors.gold },
+  appName:     { fontFamily: FontFamily.bold, fontSize: FontSize.md, color: Colors.textDark },
+  tagline:     { fontFamily: FontFamily.regular, fontSize: FontSize.xs, color: Colors.textLight },
+  headerRight: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs },
+  loginBtn:    { borderWidth: 1.5, borderColor: Colors.primary, borderRadius: Radius.round, paddingVertical: 6, paddingHorizontal: Spacing.md },
+  loginBtnText:{ fontFamily: FontFamily.semiBold, fontSize: FontSize.sm, color: Colors.primary },
+
+  hero: {
+    marginHorizontal: Spacing.lg,
+    marginTop: Spacing.md,
+    marginBottom: Spacing.xl,
+    borderRadius: Radius.xxl,
+    backgroundColor: Colors.primary,
+    padding: Spacing.xl,
+    gap: Spacing.md,
+    overflow: 'hidden',
+    ...Shadow.md,
+  },
+  heroEyebrow:  { fontFamily: FontFamily.semiBold, fontSize: 10, color: Colors.gold, letterSpacing: 1.5 },
+  heroTitle:    { fontFamily: FontFamily.extraBold, fontSize: 32, color: Colors.white, lineHeight: 40 },
+  heroSub:      { fontFamily: FontFamily.regular, fontSize: FontSize.md, color: 'rgba(255,255,255,0.7)', lineHeight: 24 },
+  heroCta:      { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing.sm, backgroundColor: Colors.gold, borderRadius: Radius.md, paddingVertical: Spacing.md },
+  heroCtaText:  { fontFamily: FontFamily.bold, fontSize: FontSize.md, color: Colors.primaryDark },
+  heroCtaGhost: { alignItems: 'center', paddingVertical: Spacing.sm },
+  heroCtaGhostText: { fontFamily: FontFamily.semiBold, fontSize: FontSize.md, color: 'rgba(255,255,255,0.6)' },
+
+  block:       { paddingHorizontal: Spacing.lg, paddingBottom: Spacing.xl },
+  blockEyebrow:{ fontFamily: FontFamily.semiBold, fontSize: 10, color: Colors.primary, letterSpacing: 1.5, marginBottom: Spacing.xs },
+  blockTitle:  { fontFamily: FontFamily.bold, fontSize: FontSize.xl, color: Colors.textDark, marginBottom: Spacing.lg },
+  featureList: { backgroundColor: Colors.surface, borderRadius: Radius.xl, paddingHorizontal: Spacing.lg, borderWidth: 1, borderColor: Colors.border, ...Shadow.xs },
+  sep:         { height: 1, backgroundColor: Colors.border },
+
+  ctaCard:   { backgroundColor: Colors.primary, borderRadius: Radius.xxl, padding: Spacing.xl, alignItems: 'center', gap: Spacing.sm, ...Shadow.md },
+  ctaTitle:  { fontFamily: FontFamily.extraBold, fontSize: FontSize.xl, color: Colors.white, textAlign: 'center' },
+  ctaSub:    { fontFamily: FontFamily.regular, fontSize: FontSize.md, color: 'rgba(255,255,255,0.65)', textAlign: 'center', lineHeight: 22 },
+  ctaBtn:    { backgroundColor: Colors.gold, borderRadius: Radius.md, paddingVertical: Spacing.md, paddingHorizontal: Spacing.xxl, marginTop: Spacing.xs },
+  ctaBtnText:{ fontFamily: FontFamily.bold, fontSize: FontSize.md, color: Colors.primaryDark },
 });

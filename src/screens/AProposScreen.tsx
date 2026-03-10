@@ -115,7 +115,7 @@ export const AProposScreen = () => {
           <Text style={s.footerSub}>Fait avec ❤️ pour la gloire de Dieu</Text>
         </View>
 
-        <View style={{ height: Spacing.huge }} />
+        <View style={{ height: 98 }} />
       </ScrollView>
     </SafeAreaView>
   );

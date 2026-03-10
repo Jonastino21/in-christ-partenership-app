@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import {
-  View, Text, StyleSheet, ScrollView,
+  View, Text, StyleSheet, ScrollView, Image,
   TouchableOpacity, StatusBar, TextInput,
   Modal, KeyboardAvoidingView, Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
+import { MaterialIcons } from '@expo/vector-icons';
 import { Colors, FontFamily, FontSize, Spacing, Radius, Shadow } from '../../constants';
 import { MOCK_ACTUALITES, MOCK_FORUM, MOCK_FAQ } from '../../mock';
 import { useAuthStore } from '../../store/authStore';
@@ -14,18 +15,18 @@ import { formatDateCourte } from '../../utils/format';
 type Tab = 'actualites' | 'forum' | 'faq';
 
 const TAG_COLORS: Record<string, { bg: string; color: string }> = {
-  'Méditation': { bg: '#EBF5FB', color: '#2980B9' },
-  'Prière':     { bg: '#F5EEF8', color: '#8E44AD' },
-  'Témoignage': { bg: '#E8F8EE', color: Colors.success },
-  'YMS':        { bg: Colors.primary + '15', color: Colors.primary },
+  'Méditation': { bg: Colors.infoLight,    color: Colors.info },
+  'Prière':     { bg: '#F3E8FF',           color: '#7C3AED' },
+  'Témoignage': { bg: Colors.successLight, color: Colors.success },
+  'YMS':        { bg: Colors.surfaceAlt,   color: Colors.primary },
 };
 
-// ── Onglets ───────────────────────────────────────────────
+// ── Tab Bar ───────────────────────────────────────────────
 const TabBar = ({ active, onChange }: { active: Tab; onChange: (t: Tab) => void }) => {
-  const tabs: { key: Tab; label: string; emoji: string }[] = [
-    { key: 'actualites', label: 'Actualités', emoji: '📰' },
-    { key: 'forum',      label: 'Forum',      emoji: '💬' },
-    { key: 'faq',        label: 'FAQ',        emoji: '❓' },
+  const tabs: { key: Tab; icon: keyof typeof MaterialIcons.glyphMap; label: string }[] = [
+    { key: 'actualites', icon: 'campaign',   label: 'Actualités' },
+    { key: 'forum',      icon: 'forum',      label: 'Forum' },
+    { key: 'faq',        icon: 'help-outline',label: 'FAQ' },
   ];
   return (
     <View style={tb.container}>
@@ -36,7 +37,7 @@ const TabBar = ({ active, onChange }: { active: Tab; onChange: (t: Tab) => void 
           onPress={() => onChange(t.key)}
           activeOpacity={0.8}
         >
-          <Text style={tb.emoji}>{t.emoji}</Text>
+          <MaterialIcons name={t.icon} size={18} color={active === t.key ? Colors.primary : Colors.textLight} />
           <Text style={[tb.label, active === t.key && tb.labelActive]}>{t.label}</Text>
           {active === t.key && <View style={tb.indicator} />}
         </TouchableOpacity>
@@ -45,25 +46,29 @@ const TabBar = ({ active, onChange }: { active: Tab; onChange: (t: Tab) => void 
   );
 };
 
-// ── Actualité Card ────────────────────────────────────────
+// ── Actualité Card avec image ─────────────────────────────
 const ActuCard = ({ item }: { item: typeof MOCK_ACTUALITES[0] }) => (
-  <View style={[ac.card, { backgroundColor: item.color }]}>
-    <View style={ac.iconBox}><Text style={ac.icon}>{item.emoji}</Text></View>
-    <View style={ac.content}>
+  <TouchableOpacity style={ac.card} activeOpacity={0.88}>
+    <Image source={{ uri: item.image }} style={ac.image} resizeMode="cover" />
+    <View style={ac.body}>
+      <Text style={ac.date}>{formatDateCourte(item.date).toUpperCase()}</Text>
       <Text style={ac.titre} numberOfLines={2}>{item.titre}</Text>
-      <Text style={ac.contenu} numberOfLines={3}>{item.contenu}</Text>
-      <Text style={[ac.date, { color: item.dateColor }]}>{formatDateCourte(item.date)}</Text>
+      <Text style={ac.contenu} numberOfLines={2}>{item.contenu}</Text>
+      <View style={ac.footer}>
+        <Text style={ac.lire}>Lire la suite</Text>
+        <MaterialIcons name="arrow-forward" size={13} color={Colors.primary} />
+      </View>
     </View>
-  </View>
+  </TouchableOpacity>
 );
 
-// ── Forum Post Card ───────────────────────────────────────
+// ── Forum Card ────────────────────────────────────────────
 const ForumCard = ({ item, onPress }: { item: typeof MOCK_FORUM[0]; onPress: () => void }) => {
-  const tagStyle = TAG_COLORS[item.tag] ?? { bg: Colors.border, color: Colors.textLight };
+  const tag = TAG_COLORS[item.tag] ?? { bg: Colors.border, color: Colors.textLight };
   return (
-    <TouchableOpacity style={fc.card} onPress={onPress} activeOpacity={0.82}>
+    <TouchableOpacity style={fc.card} onPress={onPress} activeOpacity={0.85}>
       <View style={fc.top}>
-        <View style={fc.avatarRow}>
+        <View style={fc.authorRow}>
           <View style={fc.avatar}>
             <Text style={fc.avatarText}>{item.avatar}</Text>
           </View>
@@ -71,38 +76,45 @@ const ForumCard = ({ item, onPress }: { item: typeof MOCK_FORUM[0]; onPress: () 
             <Text style={fc.auteur}>{item.auteur}</Text>
             <Text style={fc.date}>{formatDateCourte(item.date)}</Text>
           </View>
-          <View style={[fc.tag, { backgroundColor: tagStyle.bg }]}>
-            <Text style={[fc.tagText, { color: tagStyle.color }]}>{item.tag}</Text>
+          <View style={[fc.tag, { backgroundColor: tag.bg }]}>
+            <Text style={[fc.tagText, { color: tag.color }]}>{item.tag}</Text>
           </View>
         </View>
         <Text style={fc.titre} numberOfLines={2}>{item.titre}</Text>
         <Text style={fc.contenu} numberOfLines={2}>{item.contenu}</Text>
       </View>
-      <View style={fc.bottom}>
-        <Text style={fc.meta}>💬 {item.replies} réponses</Text>
-        <Text style={fc.meta}>❤️ {item.likes} j'aime</Text>
+      <View style={fc.footer}>
+        <View style={fc.stat}>
+          <MaterialIcons name="chat-bubble-outline" size={14} color={Colors.textLight} />
+          <Text style={fc.statText}>{item.replies} réponses</Text>
+        </View>
+        <View style={fc.stat}>
+          <MaterialIcons name="favorite-border" size={14} color={Colors.textLight} />
+          <Text style={fc.statText}>{item.likes}</Text>
+        </View>
       </View>
     </TouchableOpacity>
   );
 };
 
-// ── FAQ Item ──────────────────────────────────────────────
-const FaqItem = ({ item }: { item: typeof MOCK_FAQ[0] }) => {
-  const [open, setOpen] = useState(false);
-  return (
-    <View style={fi.container}>
-      <TouchableOpacity style={fi.header} onPress={() => setOpen(v => !v)} activeOpacity={0.8}>
-        <Text style={fi.question} numberOfLines={open ? undefined : 2}>{item.question}</Text>
-        <Text style={fi.chevron}>{open ? '▲' : '▼'}</Text>
-      </TouchableOpacity>
-      {open && (
-        <View style={fi.body}>
-          <Text style={fi.reponse}>{item.reponse}</Text>
-        </View>
-      )}
-    </View>
-  );
-};
+// ── FAQ Item accordéon ────────────────────────────────────
+const FaqItem = ({ item, isOpen, onToggle, isLast }: {
+  item: typeof MOCK_FAQ[0];
+  isOpen: boolean; onToggle: () => void; isLast: boolean;
+}) => (
+  <>
+    <TouchableOpacity style={fi.header} onPress={onToggle} activeOpacity={0.8}>
+      <Text style={fi.question} numberOfLines={isOpen ? undefined : 2}>{item.question}</Text>
+      <MaterialIcons name={isOpen ? 'expand-less' : 'expand-more'} size={22} color={Colors.textLight} />
+    </TouchableOpacity>
+    {isOpen && (
+      <View style={fi.body}>
+        <Text style={fi.reponse}>{item.reponse}</Text>
+      </View>
+    )}
+    {!isLast && <View style={fi.sep} />}
+  </>
+);
 
 // ── Modal nouveau post ────────────────────────────────────
 const NouveauPostModal = ({ visible, onClose }: { visible: boolean; onClose: () => void }) => {
@@ -111,15 +123,12 @@ const NouveauPostModal = ({ visible, onClose }: { visible: boolean; onClose: () 
   const [tag,     setTag]     = useState('Méditation');
   const [loading, setLoading] = useState(false);
 
-  const tags = Object.keys(TAG_COLORS);
-
   const handlePost = async () => {
     if (!titre.trim() || !contenu.trim()) return;
     setLoading(true);
     await new Promise(r => setTimeout(r, 1000));
     setLoading(false);
-    setTitre('');
-    setContenu('');
+    setTitre(''); setContenu('');
     onClose();
   };
 
@@ -129,12 +138,11 @@ const NouveauPostModal = ({ visible, onClose }: { visible: boolean; onClose: () 
         <View style={np.overlay}>
           <View style={np.sheet}>
             <View style={np.handle} />
-            <Text style={np.titre}>✏️ Nouveau post</Text>
+            <Text style={np.titre}>Nouveau post</Text>
 
-            {/* Tags */}
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={np.tagsScroll}>
-              <View style={np.tagsRow}>
-                {tags.map(t => (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }}>
+              <View style={{ flexDirection: 'row', gap: Spacing.sm, paddingVertical: Spacing.xs }}>
+                {Object.keys(TAG_COLORS).map(t => (
                   <TouchableOpacity
                     key={t}
                     style={[np.tagBtn, tag === t && { backgroundColor: TAG_COLORS[t].bg, borderColor: TAG_COLORS[t].color }]}
@@ -150,30 +158,28 @@ const NouveauPostModal = ({ visible, onClose }: { visible: boolean; onClose: () 
               style={np.inputTitre}
               value={titre}
               onChangeText={setTitre}
-              placeholder="Titre de votre post..."
-              placeholderTextColor={Colors.textLight}
-              multiline={false}
+              placeholder="Titre..."
+              placeholderTextColor={Colors.textXLight}
             />
             <TextInput
               style={np.inputContenu}
               value={contenu}
               onChangeText={setContenu}
               placeholder="Partagez votre témoignage, demande de prière ou réflexion..."
-              placeholderTextColor={Colors.textLight}
+              placeholderTextColor={Colors.textXLight}
               multiline
-              numberOfLines={5}
               textAlignVertical="top"
             />
-
             <View style={np.actions}>
               <TouchableOpacity style={np.cancelBtn} onPress={onClose}>
                 <Text style={np.cancelText}>Annuler</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={[np.postBtn, (!titre.trim() || !contenu.trim()) && np.postBtnDisabled]}
+                style={[np.postBtn, (!titre.trim() || !contenu.trim()) && { opacity: 0.45 }]}
                 onPress={handlePost}
                 disabled={loading || !titre.trim() || !contenu.trim()}
               >
+                <MaterialIcons name="send" size={16} color={Colors.white} />
                 <Text style={np.postBtnText}>{loading ? 'Publication...' : 'Publier'}</Text>
               </TouchableOpacity>
             </View>
@@ -191,43 +197,45 @@ export const CommunauteScreen = () => {
   const [activeTab,    setActiveTab]    = useState<Tab>('actualites');
   const [showModal,    setShowModal]    = useState(false);
   const [selectedPost, setSelectedPost] = useState<typeof MOCK_FORUM[0] | null>(null);
+  const [openFaq,      setOpenFaq]      = useState<string | null>(null);
 
   return (
     <SafeAreaView style={s.safe} edges={['top']}>
-      <StatusBar barStyle="light-content" backgroundColor={Colors.primaryDark} />
+      <StatusBar barStyle="dark-content" backgroundColor={Colors.bg} />
 
       {/* Header */}
-      <View style={s.header}>
-        <View style={s.circle1} /><View style={s.circle2} />
-        <Text style={s.headerTitre}>💬 Communauté</Text>
-        <Text style={s.headerSub}>Family in Christ · Madagascar</Text>
+      <View style={s.headerBar}>
+        <Text style={s.headerTitle}>Communauté</Text>
+        {isLogged && activeTab === 'forum' && (
+          <TouchableOpacity style={s.newBtn} onPress={() => setShowModal(true)} activeOpacity={0.85}>
+            <MaterialIcons name="add" size={18} color={Colors.white} />
+            <Text style={s.newBtnText}>Post</Text>
+          </TouchableOpacity>
+        )}
       </View>
 
-      {/* Onglets */}
       <TabBar active={activeTab} onChange={setActiveTab} />
 
       <ScrollView style={s.scroll} showsVerticalScrollIndicator={false}>
 
-        {/* ── Actualités ── */}
+        {/* Actualités */}
         {activeTab === 'actualites' && (
           <View style={s.section}>
             {MOCK_ACTUALITES.map(item => <ActuCard key={item.id} item={item} />)}
           </View>
         )}
 
-        {/* ── Forum ── */}
+        {/* Forum */}
         {activeTab === 'forum' && (
           <View style={s.section}>
-            {isLogged && (
-              <TouchableOpacity style={s.newPostBtn} onPress={() => setShowModal(true)} activeOpacity={0.85}>
-                <Text style={s.newPostBtnText}>✏️  Nouveau post</Text>
-              </TouchableOpacity>
-            )}
             {!isLogged && (
               <View style={s.loginPrompt}>
-                <Text style={s.loginPromptText}>Connectez-vous pour participer au forum</Text>
+                <MaterialIcons name="lock-outline" size={20} color={Colors.primary} />
+                <View style={{ flex: 1 }}>
+                  <Text style={s.loginPromptText}>Connectez-vous pour participer au forum</Text>
+                </View>
                 <TouchableOpacity onPress={() => navigation.navigate('Auth')}>
-                  <Text style={s.loginPromptLink}>Se connecter →</Text>
+                  <Text style={s.loginPromptLink}>Connexion</Text>
                 </TouchableOpacity>
               </View>
             )}
@@ -237,20 +245,27 @@ export const CommunauteScreen = () => {
           </View>
         )}
 
-        {/* ── FAQ ── */}
+        {/* FAQ accordéon exclusif */}
         {activeTab === 'faq' && (
           <View style={s.section}>
-            <Text style={s.faqIntro}>
-              Trouvez les réponses aux questions les plus fréquentes sur Family in Christ.
-            </Text>
-            {MOCK_FAQ.map(item => <FaqItem key={item.id} item={item} />)}
+            <Text style={s.faqIntro}>Questions fréquentes sur Family in Christ Madagascar.</Text>
+            <View style={s.faqCard}>
+              {MOCK_FAQ.map((item, i, arr) => (
+                <FaqItem
+                  key={item.id}
+                  item={item}
+                  isOpen={openFaq === item.id}
+                  onToggle={() => setOpenFaq(openFaq === item.id ? null : item.id)}
+                  isLast={i === arr.length - 1}
+                />
+              ))}
+            </View>
           </View>
         )}
 
-        <View style={{ height: Spacing.huge }} />
+        <View style={{ height: 98 }} />
       </ScrollView>
 
-      {/* Modal nouveau post */}
       <NouveauPostModal visible={showModal} onClose={() => setShowModal(false)} />
 
       {/* Modal détail post */}
@@ -260,26 +275,36 @@ export const CommunauteScreen = () => {
             <View style={pd.handle} />
             {selectedPost && (
               <ScrollView showsVerticalScrollIndicator={false}>
-                <View style={pd.header}>
-                  <View style={pd.avatarRow}>
-                    <View style={pd.avatar}>
-                      <Text style={pd.avatarText}>{selectedPost.avatar}</Text>
-                    </View>
-                    <View>
-                      <Text style={pd.auteur}>{selectedPost.auteur}</Text>
-                      <Text style={pd.date}>{formatDateCourte(selectedPost.date)}</Text>
-                    </View>
+                <View style={pd.authorRow}>
+                  <View style={pd.avatar}>
+                    <Text style={pd.avatarText}>{selectedPost.avatar}</Text>
                   </View>
-                  <Text style={pd.titre}>{selectedPost.titre}</Text>
-                  <Text style={pd.contenu}>{selectedPost.contenu}</Text>
-                  <View style={pd.statsRow}>
-                    <Text style={pd.stat}>💬 {selectedPost.replies} réponses</Text>
-                    <Text style={pd.stat}>❤️ {selectedPost.likes} j'aime</Text>
+                  <View style={{ flex: 1 }}>
+                    <Text style={pd.auteur}>{selectedPost.auteur}</Text>
+                    <Text style={pd.date}>{formatDateCourte(selectedPost.date)}</Text>
+                  </View>
+                  <View style={[pd.tag, { backgroundColor: TAG_COLORS[selectedPost.tag]?.bg ?? Colors.border }]}>
+                    <Text style={[pd.tagText, { color: TAG_COLORS[selectedPost.tag]?.color ?? Colors.textLight }]}>
+                      {selectedPost.tag}
+                    </Text>
                   </View>
                 </View>
-                <View style={pd.reponseSection}>
-                  <Text style={pd.reponseTitre}>Réponses</Text>
-                  <View style={pd.emptyReponse}>
+                <Text style={pd.titre}>{selectedPost.titre}</Text>
+                <Text style={pd.contenu}>{selectedPost.contenu}</Text>
+                <View style={pd.statsRow}>
+                  <View style={pd.stat}>
+                    <MaterialIcons name="chat-bubble-outline" size={14} color={Colors.textLight} />
+                    <Text style={pd.statText}>{selectedPost.replies} réponses</Text>
+                  </View>
+                  <View style={pd.stat}>
+                    <MaterialIcons name="favorite-border" size={14} color={Colors.textLight} />
+                    <Text style={pd.statText}>{selectedPost.likes}</Text>
+                  </View>
+                </View>
+                <View style={pd.repliesSection}>
+                  <Text style={pd.repliesTitle}>Réponses</Text>
+                  <View style={pd.emptyBox}>
+                    <MaterialIcons name="chat-bubble-outline" size={32} color={Colors.border} />
                     <Text style={pd.emptyText}>Les réponses seront disponibles prochainement</Text>
                   </View>
                 </View>
@@ -297,67 +322,64 @@ export const CommunauteScreen = () => {
 
 // ── Styles ────────────────────────────────────────────────
 const tb = StyleSheet.create({
-  container: { flexDirection: 'row', backgroundColor: Colors.surface, borderBottomWidth: 1, borderBottomColor: Colors.border },
-  tab:       { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingVertical: Spacing.md, position: 'relative' },
-  tabActive: { },
-  emoji:     { fontSize: 14 },
-  label:     { fontFamily: FontFamily.medium, fontSize: FontSize.sm, color: Colors.textLight },
-  labelActive:{ color: Colors.primary, fontFamily: FontFamily.bold },
-  indicator: { position: 'absolute', bottom: 0, left: '20%', right: '20%', height: 2, backgroundColor: Colors.primary, borderRadius: 1 },
+  container:  { flexDirection: 'row', backgroundColor: Colors.surface, borderBottomWidth: 1, borderBottomColor: Colors.border },
+  tab:        { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingVertical: Spacing.md, position: 'relative' },
+  tabActive:  {},
+  label:      { fontFamily: FontFamily.medium, fontSize: FontSize.sm, color: Colors.textLight },
+  labelActive:{ fontFamily: FontFamily.bold, color: Colors.primary },
+  indicator:  { position: 'absolute', bottom: 0, left: '15%', right: '15%', height: 2, backgroundColor: Colors.primary, borderRadius: 1 },
 });
 
 const ac = StyleSheet.create({
-  card:    { flexDirection: 'row', gap: Spacing.md, borderRadius: Radius.lg, padding: Spacing.md, marginBottom: Spacing.sm, borderWidth: 1, borderColor: Colors.border, ...Shadow.sm },
-  iconBox: { width: 44, height: 44, borderRadius: Radius.md, backgroundColor: 'rgba(255,255,255,0.6)', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
-  icon:    { fontSize: 22 },
-  content: { flex: 1, gap: Spacing.xxs },
-  titre:   { fontFamily: FontFamily.semiBold, fontSize: FontSize.md, color: Colors.textDark },
-  contenu: { fontFamily: FontFamily.regular, fontSize: FontSize.sm, color: Colors.textMedium, lineHeight: 18 },
-  date:    { fontFamily: FontFamily.semiBold, fontSize: FontSize.xs, marginTop: Spacing.xxs },
+  card:    { backgroundColor: Colors.surface, borderRadius: Radius.xl, marginBottom: Spacing.md, overflow: 'hidden', borderWidth: 1, borderColor: Colors.border, ...Shadow.sm },
+  image:   { width: '100%', height: 170, backgroundColor: Colors.surfaceAlt },
+  body:    { padding: Spacing.md, gap: Spacing.xs },
+  date:    { fontFamily: FontFamily.semiBold, fontSize: 10, color: Colors.primary, letterSpacing: 0.8 },
+  titre:   { fontFamily: FontFamily.bold, fontSize: FontSize.lg, color: Colors.textDark, lineHeight: 24 },
+  contenu: { fontFamily: FontFamily.regular, fontSize: FontSize.sm, color: Colors.textLight, lineHeight: 20 },
+  footer:  { flexDirection: 'row', alignItems: 'center', gap: 4, paddingTop: Spacing.xs },
+  lire:    { fontFamily: FontFamily.semiBold, fontSize: FontSize.sm, color: Colors.primary },
 });
 
 const fc = StyleSheet.create({
-  card:       { backgroundColor: Colors.surface, borderRadius: Radius.xl, borderWidth: 1, borderColor: Colors.border, marginBottom: Spacing.sm, overflow: 'hidden', ...Shadow.sm },
+  card:       { backgroundColor: Colors.surface, borderRadius: Radius.xl, borderWidth: 1, borderColor: Colors.border, marginBottom: Spacing.md, overflow: 'hidden', ...Shadow.sm },
   top:        { padding: Spacing.md, gap: Spacing.sm },
-  avatarRow:  { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
+  authorRow:  { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   avatar:     { width: 36, height: 36, borderRadius: 18, backgroundColor: Colors.primary, alignItems: 'center', justifyContent: 'center' },
   avatarText: { fontFamily: FontFamily.bold, fontSize: FontSize.sm, color: Colors.white },
   authorInfo: { flex: 1 },
   auteur:     { fontFamily: FontFamily.semiBold, fontSize: FontSize.sm, color: Colors.textDark },
   date:       { fontFamily: FontFamily.regular, fontSize: FontSize.xs, color: Colors.textLight },
   tag:        { borderRadius: Radius.round, paddingVertical: 3, paddingHorizontal: Spacing.sm },
-  tagText:    { fontFamily: FontFamily.semiBold, fontSize: FontSize.xs },
+  tagText:    { fontFamily: FontFamily.semiBold, fontSize: 11 },
   titre:      { fontFamily: FontFamily.bold, fontSize: FontSize.md, color: Colors.textDark, lineHeight: 22 },
   contenu:    { fontFamily: FontFamily.regular, fontSize: FontSize.sm, color: Colors.textMedium, lineHeight: 18 },
-  bottom:     { flexDirection: 'row', gap: Spacing.lg, padding: Spacing.md, borderTopWidth: 1, borderTopColor: Colors.border, backgroundColor: Colors.bg },
-  meta:       { fontFamily: FontFamily.regular, fontSize: FontSize.sm, color: Colors.textLight },
+  footer:     { flexDirection: 'row', gap: Spacing.lg, padding: Spacing.md, borderTopWidth: 1, borderTopColor: Colors.border, backgroundColor: Colors.bg },
+  stat:       { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  statText:   { fontFamily: FontFamily.regular, fontSize: FontSize.sm, color: Colors.textLight },
 });
 
 const fi = StyleSheet.create({
-  container: { backgroundColor: Colors.surface, borderRadius: Radius.lg, borderWidth: 1, borderColor: Colors.border, marginBottom: Spacing.sm, overflow: 'hidden', ...Shadow.sm },
-  header:    { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.md, padding: Spacing.md },
-  question:  { flex: 1, fontFamily: FontFamily.semiBold, fontSize: FontSize.md, color: Colors.textDark, lineHeight: 22 },
-  chevron:   { fontSize: 12, color: Colors.textLight, marginTop: 4 },
-  body:      { padding: Spacing.md, paddingTop: 0, borderTopWidth: 1, borderTopColor: Colors.border },
-  reponse:   { fontFamily: FontFamily.regular, fontSize: FontSize.md, color: Colors.textMedium, lineHeight: 22 },
+  header:   { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.md, padding: Spacing.md },
+  question: { flex: 1, fontFamily: FontFamily.semiBold, fontSize: FontSize.md, color: Colors.textDark, lineHeight: 22 },
+  body:     { paddingHorizontal: Spacing.md, paddingBottom: Spacing.md },
+  reponse:  { fontFamily: FontFamily.regular, fontSize: FontSize.md, color: Colors.textMedium, lineHeight: 22 },
+  sep:      { height: 1, backgroundColor: Colors.border },
 });
 
 const np = StyleSheet.create({
   overlay:     { flex: 1, backgroundColor: Colors.overlay, justifyContent: 'flex-end' },
   sheet:       { backgroundColor: Colors.surface, borderTopLeftRadius: Radius.xxl, borderTopRightRadius: Radius.xxl, padding: Spacing.xl, gap: Spacing.md, maxHeight: '85%' },
-  handle:      { width: 40, height: 4, backgroundColor: Colors.border, borderRadius: 2, alignSelf: 'center', marginBottom: Spacing.sm },
+  handle:      { width: 40, height: 4, backgroundColor: Colors.border, borderRadius: 2, alignSelf: 'center', marginBottom: Spacing.xs },
   titre:       { fontFamily: FontFamily.extraBold, fontSize: FontSize.xl, color: Colors.textDark },
-  tagsScroll:  { flexGrow: 0 },
-  tagsRow:     { flexDirection: 'row', gap: Spacing.sm, paddingVertical: Spacing.xs },
   tagBtn:      { borderWidth: 1.5, borderColor: Colors.border, borderRadius: Radius.round, paddingVertical: 6, paddingHorizontal: Spacing.md },
   tagBtnText:  { fontFamily: FontFamily.semiBold, fontSize: FontSize.sm, color: Colors.textMedium },
   inputTitre:  { fontFamily: FontFamily.semiBold, fontSize: FontSize.md, color: Colors.textDark, borderWidth: 1.5, borderColor: Colors.border, borderRadius: Radius.md, padding: Spacing.md, backgroundColor: Colors.bg },
   inputContenu:{ fontFamily: FontFamily.regular, fontSize: FontSize.md, color: Colors.textDark, borderWidth: 1.5, borderColor: Colors.border, borderRadius: Radius.md, padding: Spacing.md, backgroundColor: Colors.bg, minHeight: 120 },
   actions:     { flexDirection: 'row', gap: Spacing.md },
-  cancelBtn:   { flex: 1, borderWidth: 2, borderColor: Colors.border, borderRadius: Radius.md, paddingVertical: Spacing.md, alignItems: 'center' },
+  cancelBtn:   { flex: 1, borderWidth: 1.5, borderColor: Colors.border, borderRadius: Radius.md, paddingVertical: Spacing.md, alignItems: 'center' },
   cancelText:  { fontFamily: FontFamily.bold, fontSize: FontSize.md, color: Colors.textMedium },
-  postBtn:     { flex: 2, backgroundColor: Colors.primary, borderRadius: Radius.md, paddingVertical: Spacing.md, alignItems: 'center' },
-  postBtnDisabled: { opacity: 0.45 },
+  postBtn:     { flex: 2, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing.sm, backgroundColor: Colors.primary, borderRadius: Radius.md, paddingVertical: Spacing.md },
   postBtnText: { fontFamily: FontFamily.bold, fontSize: FontSize.md, color: Colors.white },
 });
 
@@ -365,38 +387,38 @@ const pd = StyleSheet.create({
   overlay:      { flex: 1, backgroundColor: Colors.overlay, justifyContent: 'flex-end' },
   sheet:        { backgroundColor: Colors.surface, borderTopLeftRadius: Radius.xxl, borderTopRightRadius: Radius.xxl, padding: Spacing.xl, maxHeight: '85%', gap: Spacing.md },
   handle:       { width: 40, height: 4, backgroundColor: Colors.border, borderRadius: 2, alignSelf: 'center' },
-  header:       { gap: Spacing.md },
-  avatarRow:    { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
-  avatar:       { width: 44, height: 44, borderRadius: 22, backgroundColor: Colors.primary, alignItems: 'center', justifyContent: 'center' },
+  authorRow:    { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
+  avatar:       { width: 40, height: 40, borderRadius: 20, backgroundColor: Colors.primary, alignItems: 'center', justifyContent: 'center' },
   avatarText:   { fontFamily: FontFamily.bold, fontSize: FontSize.md, color: Colors.white },
   auteur:       { fontFamily: FontFamily.bold, fontSize: FontSize.md, color: Colors.textDark },
   date:         { fontFamily: FontFamily.regular, fontSize: FontSize.xs, color: Colors.textLight },
+  tag:          { borderRadius: Radius.round, paddingVertical: 3, paddingHorizontal: Spacing.sm },
+  tagText:      { fontFamily: FontFamily.semiBold, fontSize: 11 },
   titre:        { fontFamily: FontFamily.extraBold, fontSize: FontSize.xl, color: Colors.textDark, lineHeight: 28 },
   contenu:      { fontFamily: FontFamily.regular, fontSize: FontSize.md, color: Colors.textMedium, lineHeight: 24 },
   statsRow:     { flexDirection: 'row', gap: Spacing.lg },
-  stat:         { fontFamily: FontFamily.regular, fontSize: FontSize.sm, color: Colors.textLight },
-  reponseSection: { borderTopWidth: 1, borderTopColor: Colors.border, paddingTop: Spacing.lg, gap: Spacing.sm },
-  reponseTitre: { fontFamily: FontFamily.bold, fontSize: FontSize.lg, color: Colors.textDark },
-  emptyReponse: { alignItems: 'center', padding: Spacing.xl },
+  stat:         { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  statText:     { fontFamily: FontFamily.regular, fontSize: FontSize.sm, color: Colors.textLight },
+  repliesSection:{ borderTopWidth: 1, borderTopColor: Colors.border, paddingTop: Spacing.lg, gap: Spacing.sm },
+  repliesTitle: { fontFamily: FontFamily.bold, fontSize: FontSize.lg, color: Colors.textDark },
+  emptyBox:     { alignItems: 'center', padding: Spacing.xl, gap: Spacing.sm },
   emptyText:    { fontFamily: FontFamily.regular, fontSize: FontSize.sm, color: Colors.textLight, textAlign: 'center' },
   closeBtn:     { backgroundColor: Colors.primary, borderRadius: Radius.md, paddingVertical: Spacing.md, alignItems: 'center', marginTop: Spacing.sm },
   closeBtnText: { fontFamily: FontFamily.bold, fontSize: FontSize.md, color: Colors.white },
 });
 
 const s = StyleSheet.create({
-  safe:   { flex: 1, backgroundColor: Colors.bg },
-  scroll: { flex: 1 },
-  header: { backgroundColor: Colors.primary, paddingHorizontal: Spacing.lg, paddingTop: Spacing.xl, paddingBottom: Spacing.xxl, overflow: 'hidden', gap: Spacing.xs },
-  circle1:{ position: 'absolute', width: 220, height: 220, borderRadius: 110, borderWidth: 1, borderColor: 'rgba(212,175,55,0.12)', top: -70, right: -70 },
-  circle2:{ position: 'absolute', width: 120, height: 120, borderRadius: 60, backgroundColor: 'rgba(212,175,55,0.06)', bottom: -30, left: -20 },
-  headerTitre: { fontFamily: FontFamily.extraBold, fontSize: FontSize.xxl, color: Colors.white },
-  headerSub:   { fontFamily: FontFamily.regular, fontSize: FontSize.sm, color: 'rgba(255,255,255,0.6)' },
+  safe:        { flex: 1, backgroundColor: Colors.bg },
+  scroll:      { flex: 1 },
+  headerBar:   { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: Spacing.lg, paddingVertical: Spacing.md },
+  headerTitle: { fontFamily: FontFamily.extraBold, fontSize: FontSize.xxl, color: Colors.textDark },
+  newBtn:      { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: Colors.primary, borderRadius: Radius.md, paddingVertical: Spacing.sm, paddingHorizontal: Spacing.md },
+  newBtnText:  { fontFamily: FontFamily.bold, fontSize: FontSize.sm, color: Colors.white },
 
   section:      { padding: Spacing.lg, gap: Spacing.xs },
-  newPostBtn:   { backgroundColor: Colors.primary, borderRadius: Radius.md, paddingVertical: Spacing.md, alignItems: 'center', marginBottom: Spacing.md, ...Shadow.sm },
-  newPostBtnText:{ fontFamily: FontFamily.bold, fontSize: FontSize.md, color: Colors.white },
-  loginPrompt:  { backgroundColor: Colors.primary + '10', borderRadius: Radius.md, padding: Spacing.md, alignItems: 'center', gap: Spacing.xs, marginBottom: Spacing.md, borderWidth: 1, borderColor: Colors.primary + '25' },
-  loginPromptText: { fontFamily: FontFamily.regular, fontSize: FontSize.sm, color: Colors.textMedium },
+  loginPrompt:  { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, backgroundColor: Colors.infoLight, borderRadius: Radius.lg, padding: Spacing.md, marginBottom: Spacing.md, borderLeftWidth: 3, borderLeftColor: Colors.primary },
+  loginPromptText: { fontFamily: FontFamily.regular, fontSize: FontSize.sm, color: Colors.primary },
   loginPromptLink: { fontFamily: FontFamily.bold, fontSize: FontSize.sm, color: Colors.primary },
   faqIntro:     { fontFamily: FontFamily.regular, fontSize: FontSize.md, color: Colors.textLight, marginBottom: Spacing.md, lineHeight: 22 },
+  faqCard:      { backgroundColor: Colors.surface, borderRadius: Radius.xl, borderWidth: 1, borderColor: Colors.border, overflow: 'hidden', ...Shadow.xs },
 });

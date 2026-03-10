@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import {
   View, Text, StyleSheet, ScrollView,
-  TouchableOpacity, StatusBar,
+  TouchableOpacity, StatusBar, Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
+import { MaterialIcons } from '@expo/vector-icons';
 import { Colors, FontFamily, FontSize, Spacing, Radius, Shadow } from '../../constants';
 import { MOCK_ACTUALITES, MOCK_MODULES, MOCK_DONS } from '../../mock';
 import { NotifBell, NotifPanel } from '../../components/ui';
@@ -12,224 +13,284 @@ import { useNotifStore } from '../../store/notifStore';
 import { useAuthStore } from '../../store/authStore';
 import { formatMontant, formatDateCourte } from '../../utils/format';
 
-// ── Header membre ─────────────────────────────────────────
-const HeaderMembre = ({ prenom, statut }: { prenom: string; statut: string }) => {
-  const isActif = statut === 'actif';
-  const [showNotifs, setShowNotifs] = useState(false);
-  const { nonLues } = useNotifStore();
-
-  return (
-    <View style={h.container}>
-      <View style={h.circle1} /><View style={h.circle2} />
-      <View style={h.topRow}>
-        <View>
-          <Text style={h.greeting}>Bonjour 👋</Text>
-          <Text style={h.prenom}>{prenom}</Text>
-        </View>
-        <View style={h.topRight}>
-          <NotifBell count={nonLues} onPress={() => setShowNotifs(true)} />
-          <View style={[h.statutBadge, isActif ? h.statutActif : h.statutAttente]}>
-            <Text style={h.statutText}>{isActif ? '✅ Actif' : '⏳ En attente'}</Text>
-          </View>
-        </View>
-      </View>
-      {!isActif && (
-        <View style={h.attenteBanner}>
-          <Text style={h.attenteText}>
-            🕐 Votre compte est en cours de validation. Un responsable vous contactera bientôt.
-          </Text>
-        </View>
-      )}
-      <NotifPanel visible={showNotifs} onClose={() => setShowNotifs(false)} />
+// ── Actu Card horizontale ─────────────────────────────────
+const ActuCard = ({ item }: { item: typeof MOCK_ACTUALITES[0] }) => (
+  <TouchableOpacity style={ac.card} activeOpacity={0.88}>
+    <Image source={{ uri: item.image }} style={ac.image} resizeMode="cover" />
+    <View style={ac.body}>
+      <Text style={ac.date}>{formatDateCourte(item.date).toUpperCase()}</Text>
+      <Text style={ac.titre} numberOfLines={2}>{item.titre}</Text>
     </View>
-  );
-};
-
-// ── Carte stat ────────────────────────────────────────────
-const StatCard = ({ emoji, valeur, label, color }: {
-  emoji: string; valeur: string; label: string; color: string;
-}) => (
-  <View style={[sc.card, { borderLeftColor: color }]}>
-    <Text style={sc.emoji}>{emoji}</Text>
-    <Text style={sc.valeur}>{valeur}</Text>
-    <Text style={sc.label}>{label}</Text>
-  </View>
+  </TouchableOpacity>
 );
 
-// ── Actu card (compacte) ──────────────────────────────────
-const ActuCardCompact = ({ item }: { item: typeof MOCK_ACTUALITES[0] }) => (
-  <View style={[ac.card, { backgroundColor: item.color }]}>
-    <Text style={ac.icon}>{item.emoji}</Text>
-    <View style={ac.content}>
-      <Text style={ac.titre} numberOfLines={1}>{item.titre}</Text>
-      <Text style={[ac.date, { color: item.dateColor }]}>
-        {formatDateCourte(item.date)}
-      </Text>
-    </View>
-  </View>
-);
-
-// ── Don récent ────────────────────────────────────────────
-const DonItem = ({ item }: { item: typeof MOCK_DONS[0] }) => {
-  const colors: Record<string, { bg: string; text: string; label: string }> = {
-    recu:       { bg: '#E8F8EE', text: Colors.success, label: '✅ Reçu' },
-    en_attente: { bg: '#FDF3E3', text: Colors.warning, label: '⏳ En attente' },
-    rejete:     { bg: '#FDEDEC', text: Colors.error,   label: '❌ Rejeté' },
+// ── Don Item ──────────────────────────────────────────────
+const DonItem = ({ item, last }: { item: typeof MOCK_DONS[0]; last: boolean }) => {
+  const cfg: Record<string, { color: string; bg: string; label: string }> = {
+    recu: { color: Colors.success, bg: Colors.successLight, label: 'Reçu' },
+    en_attente: { color: Colors.warning, bg: Colors.warningLight, label: 'En attente' },
+    rejete: { color: Colors.error, bg: Colors.errorLight, label: 'Rejeté' },
   };
-  const c = colors[item.statut] ?? colors.en_attente;
-
+  const c = cfg[item.statut] ?? cfg.en_attente;
   return (
-    <View style={di.row}>
-      <View style={di.iconBox}>
-        <Text style={di.icon}>💝</Text>
+    <>
+      <View style={di.row}>
+        <View style={di.iconBox}>
+          <MaterialIcons name="volunteer-activism" size={16} color={Colors.primary} />
+        </View>
+        <View style={di.content}>
+          <Text style={di.montant}>{formatMontant(item.montant)}</Text>
+          <Text style={di.date}>{formatDateCourte(item.date)}</Text>
+        </View>
+        <View style={[di.badge, { backgroundColor: c.bg }]}>
+          <Text style={[di.badgeText, { color: c.color }]}>{c.label}</Text>
+        </View>
       </View>
-      <View style={di.content}>
-        <Text style={di.montant}>{formatMontant(item.montant)}</Text>
-        <Text style={di.date}>{formatDateCourte(item.date)}</Text>
-      </View>
-      <View style={[di.badge, { backgroundColor: c.bg }]}>
-        <Text style={[di.badgeText, { color: c.text }]}>{c.label}</Text>
-      </View>
-    </View>
+      {!last && <View style={di.sep} />}
+    </>
   );
 };
+
+// ── Raccourci rapide ──────────────────────────────────────
+const QuickLink = ({ icon, label, onPress }: {
+  icon: keyof typeof MaterialIcons.glyphMap;
+  label: string;
+  onPress: () => void;
+}) => (
+  <TouchableOpacity style={ql.btn} onPress={onPress} activeOpacity={0.8}>
+    <View style={ql.iconBox}>
+      <MaterialIcons name={icon} size={22} color={Colors.primary} />
+    </View>
+    <Text style={ql.label}>{label}</Text>
+  </TouchableOpacity>
+);
 
 // ── Écran principal ───────────────────────────────────────
 export const HomeMemberScreen = () => {
   const { user } = useAuthStore();
   const navigation = useNavigation<any>();
+  const [showNotifs, setShowNotifs] = useState(false);
+  const { nonLues } = useNotifStore();
 
   if (!user) return null;
 
   const modulesTermines = MOCK_MODULES.filter(m => m.statut === 'termine').length;
-  const progression     = Math.round((modulesTermines / MOCK_MODULES.length) * 100);
-  const totalDons       = MOCK_DONS.filter(d => d.statut === 'recu').reduce((s, d) => s + d.montant, 0);
-  const derniersDons    = MOCK_DONS.slice(0, 2);
+  const moduleEnCours = MOCK_MODULES.find(m => m.statut === 'en_cours');
+  const progression = Math.round((modulesTermines / MOCK_MODULES.length) * 100);
+  const totalDons = MOCK_DONS.filter(d => d.statut === 'recu').reduce((s, d) => s + d.montant, 0);
+  const isActif = user.statut === 'actif';
 
   return (
     <SafeAreaView style={s.safe} edges={['top']}>
-      <StatusBar barStyle="light-content" backgroundColor={Colors.primaryDark} />
-      <ScrollView style={s.scroll} showsVerticalScrollIndicator={false}>
+      <StatusBar barStyle="dark-content" backgroundColor={Colors.bg} />
 
-        <HeaderMembre prenom={user.prenom} statut={user.statut} />
-
-        {/* Stats rapides */}
-        <View style={s.section}>
-          <Text style={s.sectionTitle}>📊 Votre progression</Text>
-          <View style={s.statsRow}>
-            <StatCard emoji="📚" valeur={`${modulesTermines}/${MOCK_MODULES.length}`} label="Modules YMS" color={Colors.primary} />
-            <StatCard emoji="💝" valeur={formatMontant(totalDons)} label="Dons reçus" color={Colors.gold} />
-            <StatCard emoji="🎯" valeur={`${progression}%`} label="Complété" color={Colors.success} />
+      {/* Header */}
+      <View style={s.header}>
+        <View>
+          <Text style={s.greeting}>Bonjour,</Text>
+          <Text style={s.prenom}>{user.prenom} {user.nom}</Text>
+        </View>
+        <View style={s.headerRight}>
+          <NotifBell count={nonLues} onPress={() => setShowNotifs(true)} light={false} />
+          <View style={[s.statutPill, { backgroundColor: isActif ? Colors.successLight : Colors.warningLight }]}>
+            <View style={[s.statutDot, { backgroundColor: isActif ? Colors.success : Colors.warning }]} />
+            <Text style={[s.statutText, { color: isActif ? Colors.success : Colors.warning }]}>
+              {isActif ? 'Actif' : 'En attente'}
+            </Text>
           </View>
         </View>
+      </View>
 
-        {/* Barre de progression YMS */}
+      <ScrollView style={s.scroll} showsVerticalScrollIndicator={false}>
+
+        {/* Bannière compte en attente */}
+        {!isActif && (
+          <View style={s.attenteBanner}>
+            <MaterialIcons name="info-outline" size={16} color={Colors.warning} />
+            <Text style={s.attenteText}>Compte en cours de validation par un responsable</Text>
+          </View>
+        )}
+        {/* YMS Progress */}
         {user.ymsInscrit && (
           <View style={s.section}>
-            <View style={prog.header}>
-              <Text style={s.sectionTitle}>📚 Formation YMS</Text>
+            <View style={s.sectionHeader}>
+              <Text style={s.sectionTitle}>Formation YMS</Text>
               <TouchableOpacity onPress={() => navigation.navigate('YMS')}>
-                <Text style={prog.voirTout}>Continuer →</Text>
+                <Text style={s.voirTout}>Voir tout</Text>
               </TouchableOpacity>
             </View>
-            <View style={prog.track}>
-              <View style={[prog.fill, { width: `${progression}%` as any }]} />
+
+            <View style={s.ymsCard}>
+              {/* Stats en ligne */}
+              <View style={s.ymsStats}>
+                <View style={s.ymsStat}>
+                  <Text style={s.ymsStatVal}>{modulesTermines}</Text>
+                  <Text style={s.ymsStatLabel}>Terminés</Text>
+                </View>
+                <View style={s.ymsStatDiv} />
+                <View style={s.ymsStat}>
+                  <Text style={s.ymsStatVal}>{MOCK_MODULES.length - modulesTermines}</Text>
+                  <Text style={s.ymsStatLabel}>Restants</Text>
+                </View>
+                <View style={s.ymsStatDiv} />
+                <View style={s.ymsStat}>
+                  <Text style={[s.ymsStatVal, { color: Colors.gold }]}>{progression}%</Text>
+                  <Text style={s.ymsStatLabel}>Complété</Text>
+                </View>
+              </View>
+
+              {/* Barre de progression */}
+              <View style={s.progressTrack}>
+                <View style={[s.progressFill, { width: `${progression}%` as any }]} />
+              </View>
+
+              {/* Module en cours */}
+              {moduleEnCours && (
+                <TouchableOpacity
+                  style={s.moduleEnCours}
+                  onPress={() => navigation.navigate('YMS')}
+                  activeOpacity={0.85}
+                >
+                  <View style={s.moduleEnCoursLeft}>
+                    <MaterialIcons name="play-circle-outline" size={20} color={Colors.primary} />
+                    <View style={{ flex: 1 }}>
+                      <Text style={s.moduleEnCoursLabel}>EN COURS</Text>
+                      <Text style={s.moduleEnCoursTitre} numberOfLines={1}>{moduleEnCours.titre}</Text>
+                    </View>
+                  </View>
+                  <MaterialIcons name="chevron-right" size={20} color={Colors.textXLight} />
+                </TouchableOpacity>
+              )}
             </View>
-            <Text style={prog.label}>{modulesTermines} modules terminés sur {MOCK_MODULES.length}</Text>
           </View>
         )}
 
-        {/* Actualités */}
-        <View style={s.section}>
-          <Text style={s.sectionTitle}>📰 Actualités</Text>
-          {MOCK_ACTUALITES.map(item => (
-            <ActuCardCompact key={item.id} item={item} />
-          ))}
+        {/* Actualités horizontales */}
+        <View style={[s.section, { paddingHorizontal: 0 }]}>
+          <View style={[s.sectionHeader, { paddingHorizontal: Spacing.lg }]}>
+            <Text style={s.sectionTitle}>Actualités</Text>
+          </View>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={s.actuScroll}
+          >
+            {MOCK_ACTUALITES.map(item => (
+              <ActuCard key={item.id} item={item} />
+            ))}
+          </ScrollView>
         </View>
 
-        {/* Dons récents */}
+
+        {/* Résumé dons */}
         <View style={s.section}>
-          <View style={prog.header}>
-            <Text style={s.sectionTitle}>💝 Dons récents</Text>
+          <View style={s.sectionHeader}>
+            <Text style={s.sectionTitle}>Mes dons</Text>
             <TouchableOpacity onPress={() => navigation.navigate('Dons')}>
-              <Text style={prog.voirTout}>Voir tout →</Text>
+              <Text style={s.voirTout}>Voir tout</Text>
             </TouchableOpacity>
           </View>
-          <View style={di.container}>
-            {derniersDons.map(item => (
-              <DonItem key={item.id} item={item} />
+
+          {/* Total en bannière */}
+          <View style={s.donsTotalCard}>
+            <View>
+              <Text style={s.donsTotalLabel}>Total reçu</Text>
+              <Text style={s.donsTotalVal}>{formatMontant(totalDons)}</Text>
+            </View>
+            <TouchableOpacity
+              style={s.nouveauDonBtn}
+              onPress={() => navigation.navigate('Dons')}
+              activeOpacity={0.85}
+            >
+              <MaterialIcons name="add" size={16} color={Colors.primaryDark} />
+              <Text style={s.nouveauDonText}>Nouveau don</Text>
+            </TouchableOpacity>
+          </View>
+
+          {/* Liste dons */}
+          <View style={s.donsCard}>
+            {MOCK_DONS.slice(0, 3).map((item, i, arr) => (
+              <DonItem key={item.id} item={item} last={i === arr.length - 1} />
             ))}
           </View>
         </View>
 
-        <View style={{ height: Spacing.huge }} />
+
+        <View style={{ height: 98 }} />
       </ScrollView>
+
+      <NotifPanel visible={showNotifs} onClose={() => setShowNotifs(false)} />
     </SafeAreaView>
   );
 };
 
 // ── Styles ────────────────────────────────────────────────
-const h = StyleSheet.create({
-  container: {
-    backgroundColor: Colors.primary,
-    paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.lg,
-    paddingBottom: Spacing.xxl,
-    overflow: 'hidden',
-  },
-  circle1:    { position: 'absolute', width: 220, height: 220, borderRadius: 110, borderWidth: 1, borderColor: 'rgba(212,175,55,0.12)', top: -70, right: -70 },
-  circle2:    { position: 'absolute', width: 120, height: 120, borderRadius: 60, backgroundColor: 'rgba(212,175,55,0.06)', bottom: -30, left: -20 },
-  topRow:     { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
-  topRight:   { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  greeting:   { fontFamily: FontFamily.regular, fontSize: FontSize.md, color: 'rgba(255,255,255,0.65)' },
-  prenom:     { fontFamily: FontFamily.extraBold, fontSize: FontSize.xxxl, color: Colors.white, marginTop: 2 },
-  statutBadge:   { borderRadius: Radius.round, paddingVertical: Spacing.xs, paddingHorizontal: Spacing.md, marginTop: 4 },
-  statutActif:   { backgroundColor: 'rgba(39,174,96,0.2)', borderWidth: 1, borderColor: 'rgba(39,174,96,0.4)' },
-  statutAttente: { backgroundColor: 'rgba(243,156,18,0.2)', borderWidth: 1, borderColor: 'rgba(243,156,18,0.4)' },
-  statutText:    { fontFamily: FontFamily.semiBold, fontSize: FontSize.sm, color: Colors.white },
-  attenteBanner: { marginTop: Spacing.lg, backgroundColor: 'rgba(243,156,18,0.15)', borderRadius: Radius.md, borderWidth: 1, borderColor: 'rgba(243,156,18,0.3)', padding: Spacing.md },
-  attenteText:   { fontFamily: FontFamily.regular, fontSize: FontSize.sm, color: Colors.white, lineHeight: 18 },
-});
-
-const sc = StyleSheet.create({
-  card:   { flex: 1, backgroundColor: Colors.surface, borderRadius: Radius.lg, borderLeftWidth: 4, padding: Spacing.md, gap: Spacing.xxs, ...Shadow.sm },
-  emoji:  { fontSize: 22 },
-  valeur: { fontFamily: FontFamily.extraBold, fontSize: FontSize.lg, color: Colors.textDark },
-  label:  { fontFamily: FontFamily.regular, fontSize: FontSize.xs, color: Colors.textLight },
-});
-
 const ac = StyleSheet.create({
-  card:    { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, borderRadius: Radius.lg, padding: Spacing.md, marginBottom: Spacing.sm, borderWidth: 1, borderColor: Colors.border },
-  icon:    { fontSize: 22 },
-  content: { flex: 1 },
-  titre:   { fontFamily: FontFamily.semiBold, fontSize: FontSize.md, color: Colors.textDark },
-  date:    { fontFamily: FontFamily.regular, fontSize: FontSize.xs, marginTop: 2 },
+  card: { width: 210, backgroundColor: Colors.surface, borderRadius: Radius.xl, overflow: 'hidden', marginRight: Spacing.md, borderWidth: 1, borderColor: Colors.border, ...Shadow.sm },
+  image: { width: '100%', height: 110, backgroundColor: Colors.surfaceAlt },
+  body: { padding: Spacing.md, gap: Spacing.xs },
+  date: { fontFamily: FontFamily.semiBold, fontSize: 10, color: Colors.primary, letterSpacing: 0.8 },
+  titre: { fontFamily: FontFamily.bold, fontSize: FontSize.sm, color: Colors.textDark, lineHeight: 20 },
 });
 
 const di = StyleSheet.create({
-  container: { backgroundColor: Colors.surface, borderRadius: Radius.lg, borderWidth: 1, borderColor: Colors.border, overflow: 'hidden', ...Shadow.sm },
-  row:       { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, padding: Spacing.md, borderBottomWidth: 1, borderBottomColor: Colors.border },
-  iconBox:   { width: 40, height: 40, borderRadius: Radius.md, backgroundColor: '#FDF0F5', alignItems: 'center', justifyContent: 'center' },
-  icon:      { fontSize: 20 },
-  content:   { flex: 1 },
-  montant:   { fontFamily: FontFamily.bold, fontSize: FontSize.md, color: Colors.textDark },
-  date:      { fontFamily: FontFamily.regular, fontSize: FontSize.xs, color: Colors.textLight },
-  badge:     { borderRadius: Radius.round, paddingVertical: 4, paddingHorizontal: Spacing.sm },
-  badgeText: { fontFamily: FontFamily.semiBold, fontSize: FontSize.xs },
+  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingVertical: Spacing.md },
+  iconBox: { width: 36, height: 36, borderRadius: Radius.md, backgroundColor: Colors.surfaceAlt, alignItems: 'center', justifyContent: 'center' },
+  content: { flex: 1 },
+  montant: { fontFamily: FontFamily.bold, fontSize: FontSize.md, color: Colors.textDark },
+  date: { fontFamily: FontFamily.regular, fontSize: FontSize.xs, color: Colors.textLight, marginTop: 1 },
+  badge: { borderRadius: Radius.round, paddingVertical: 3, paddingHorizontal: Spacing.sm },
+  badgeText: { fontFamily: FontFamily.semiBold, fontSize: 11 },
+  sep: { height: 1, backgroundColor: Colors.border },
 });
 
-const prog = StyleSheet.create({
-  header:   { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: Spacing.sm },
-  voirTout: { fontFamily: FontFamily.semiBold, fontSize: FontSize.sm, color: Colors.primary },
-  track:    { height: 8, backgroundColor: Colors.border, borderRadius: Radius.round, overflow: 'hidden', marginBottom: Spacing.xs },
-  fill:     { height: '100%', backgroundColor: Colors.primary, borderRadius: Radius.round },
-  label:    { fontFamily: FontFamily.regular, fontSize: FontSize.xs, color: Colors.textLight },
+const ql = StyleSheet.create({
+  btn: { flex: 1, alignItems: 'center', gap: Spacing.xs },
+  iconBox: { width: 52, height: 52, borderRadius: Radius.xl, backgroundColor: Colors.surface, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: Colors.border, ...Shadow.xs },
+  label: { fontFamily: FontFamily.medium, fontSize: 11, color: Colors.textMedium },
 });
 
 const s = StyleSheet.create({
-  safe:         { flex: 1, backgroundColor: Colors.bg },
-  scroll:       { flex: 1 },
-  section:      { paddingHorizontal: Spacing.lg, paddingTop: Spacing.xl },
-  sectionTitle: { fontFamily: FontFamily.bold, fontSize: FontSize.lg, color: Colors.textDark, marginBottom: Spacing.md },
-  statsRow:     { flexDirection: 'row', gap: Spacing.sm },
+  safe: { flex: 1, backgroundColor: Colors.bg },
+  scroll: { flex: 1 },
+
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: Spacing.lg, paddingVertical: Spacing.md, backgroundColor: Colors.bg },
+  greeting: { fontFamily: FontFamily.regular, fontSize: FontSize.sm, color: Colors.textLight },
+  prenom: { fontFamily: FontFamily.extraBold, fontSize: FontSize.xxl, color: Colors.textDark },
+  headerRight: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
+  statutPill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 4, paddingHorizontal: Spacing.sm, borderRadius: Radius.round },
+  statutDot: { width: 7, height: 7, borderRadius: 4 },
+  statutText: { fontFamily: FontFamily.semiBold, fontSize: 11 },
+
+  attenteBanner: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, marginHorizontal: Spacing.lg, marginBottom: Spacing.md, backgroundColor: Colors.warningLight, borderRadius: Radius.md, padding: Spacing.md, borderLeftWidth: 3, borderLeftColor: Colors.warning },
+  attenteText: { fontFamily: FontFamily.medium, fontSize: FontSize.sm, color: Colors.warning, flex: 1 },
+
+  quickRow: { flexDirection: 'row', paddingHorizontal: Spacing.lg, paddingBottom: Spacing.xl, gap: Spacing.sm },
+
+  section: { paddingHorizontal: Spacing.lg, paddingBottom: Spacing.xl },
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: Spacing.md },
+  sectionTitle: { fontFamily: FontFamily.bold, fontSize: FontSize.lg, color: Colors.textDark },
+  voirTout: { fontFamily: FontFamily.semiBold, fontSize: FontSize.sm, color: Colors.primary },
+
+  ymsCard: { backgroundColor: Colors.surface, borderRadius: Radius.xl, padding: Spacing.lg, gap: Spacing.md, borderWidth: 1, borderColor: Colors.border, ...Shadow.sm },
+  ymsStats: { flexDirection: 'row', alignItems: 'center' },
+  ymsStat: { flex: 1, alignItems: 'center', gap: 2 },
+  ymsStatVal: { fontFamily: FontFamily.extraBold, fontSize: FontSize.xl, color: Colors.textDark },
+  ymsStatLabel: { fontFamily: FontFamily.regular, fontSize: FontSize.xs, color: Colors.textLight },
+  ymsStatDiv: { width: 1, height: 32, backgroundColor: Colors.border },
+  progressTrack: { height: 6, backgroundColor: Colors.border, borderRadius: Radius.round, overflow: 'hidden' },
+  progressFill: { height: '100%', backgroundColor: Colors.gold, borderRadius: Radius.round },
+  moduleEnCours: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: Colors.surfaceAlt, borderRadius: Radius.md, padding: Spacing.md },
+  moduleEnCoursLeft: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, flex: 1 },
+  moduleEnCoursLabel: { fontFamily: FontFamily.semiBold, fontSize: 10, color: Colors.primary, letterSpacing: 0.5 },
+  moduleEnCoursTitre: { fontFamily: FontFamily.semiBold, fontSize: FontSize.sm, color: Colors.textDark },
+
+  donsTotalCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: Colors.primary, borderRadius: Radius.xl, padding: Spacing.lg, marginBottom: Spacing.sm, ...Shadow.sm },
+  donsTotalLabel: { fontFamily: FontFamily.regular, fontSize: FontSize.sm, color: 'rgba(255,255,255,0.65)' },
+  donsTotalVal: { fontFamily: FontFamily.extraBold, fontSize: FontSize.xxl, color: Colors.white },
+  nouveauDonBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: Colors.gold, borderRadius: Radius.md, paddingVertical: Spacing.sm, paddingHorizontal: Spacing.md },
+  nouveauDonText: { fontFamily: FontFamily.bold, fontSize: FontSize.sm, color: Colors.primaryDark },
+
+  donsCard: { backgroundColor: Colors.surface, borderRadius: Radius.xl, paddingHorizontal: Spacing.lg, borderWidth: 1, borderColor: Colors.border, ...Shadow.xs },
+  actuScroll: { paddingHorizontal: Spacing.lg, paddingBottom: Spacing.xs },
 });

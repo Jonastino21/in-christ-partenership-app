@@ -5,6 +5,9 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { RootStackParamList } from '../../types';
 import { Colors, FontFamily, FontSize, Spacing, Radius, Shadow } from '../../constants';
 import { Button } from '../../components/ui/Button';
 import { Input }  from '../../components/ui/Input';
@@ -15,6 +18,7 @@ import type { AuthStackParamList } from '../../types';
 type Props = NativeStackScreenProps<AuthStackParamList, 'Login'>;
 
 export const LoginScreen: React.FC<Props> = ({ navigation }) => {
+  const rootNav = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { login } = useAuthStore();
 
   const [email,    setEmail]    = useState('');
@@ -40,6 +44,7 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
       const result = await mockLogin(email.trim().toLowerCase(), password);
       if (result) {
         login(result.user, result.token);
+        rootNav.navigate('Main');
       } else {
         setErrors({ global: 'Email ou mot de passe incorrect' });
       }
@@ -63,7 +68,7 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
             <View style={s.logoCircle}>
               <Text style={s.logoText}>ICP</Text>
             </View>
-            <Text style={s.title}>Bon retour 👋</Text>
+            <Text style={s.title}>Bon retour</Text>
             <Text style={s.subtitle}>Connectez-vous à votre compte</Text>
           </View>
 
